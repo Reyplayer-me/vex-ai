@@ -100,7 +100,7 @@ const FAQS = [
   ],
   [
     'What do you do with my email?',
-    'We use it to send your invite. We don’t sell it or add you to a newsletter. You can ask us to delete it at any time, using the Contact link at the bottom of this page.',
+    'We only use it to email you about Vex, rarely. We don’t sell it or add you to a newsletter. You can ask us to delete it at any time, using the Contact link at the bottom of this page.',
   ],
 ];
 
@@ -142,9 +142,9 @@ export default function Waitlist() {
           <a className="wl-link" href="#examples">
             Examples
           </a>
-          <a className="wl-btn wl-btn--sm" href="#join">
-            Get early access
-          </a>
+          <Link className="wl-btn wl-btn--sm" to="/#test">
+            Test my idea
+          </Link>
         </nav>
       </header>
 
@@ -154,15 +154,14 @@ export default function Waitlist() {
             {pending && (
               <div className="wl-notice" role="status">
                 <p>
-                  You’re signed in, but this email hasn’t been let in yet. If you haven’t joined the list, add the
-                  same email below and we’ll email you when your spot opens.
+                  Vex is open to everyone now, so you can test your idea right away with the button below.
                 </p>
                 <button type="button" className="wl-textbtn" onClick={signOut}>
                   Sign out
                 </button>
               </div>
             )}
-            <p className="wl-badge">Private beta. Invite only.</p>
+            <p className="wl-badge">Free beta. Open to everyone.</p>
             <h1 id="wl-title" className="wl-h1">
               Build it
               <br />
@@ -173,6 +172,10 @@ export default function Waitlist() {
               advisors argue about it and give you one straight answer. Find the flaw before you spend a weekend
               building.
             </p>
+            <Link className="wl-btn wl-try" to="/#test">
+              Test your idea free now
+            </Link>
+            <p className="wl-try-note">No signup needed. Or leave your email for updates:</p>
             <WaitlistForm id="hero" />
           </div>
           <div className="wl-hero-doc">

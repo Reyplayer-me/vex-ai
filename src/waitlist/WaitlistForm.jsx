@@ -61,8 +61,8 @@ export default function WaitlistForm({ id, inputRef }) {
         <p className="wl-label">You’re on the list</p>
         <p className="wl-done-text">
           {joined.duplicate
-            ? `You’re already on the list. We’ll email ${joined.email} when your spot opens.`
-            : `We’ll email ${joined.email} once, when your spot opens.`}
+            ? `You’re already on the list. You can test your idea now at the top of this page.`
+            : `Thanks! We’ll email ${joined.email} only when there’s real news. You can test your idea now.`}
         </p>
         <FollowUp id={id} token={joined.token} />
       </div>
@@ -97,7 +97,7 @@ export default function WaitlistForm({ id, inputRef }) {
             aria-describedby={message ? messageId : undefined}
           />
           <button className="wl-btn" type="submit" disabled={status === 'submitting'}>
-            {status === 'submitting' ? 'Adding you…' : 'Get early access'}
+            {status === 'submitting' ? 'Adding you…' : 'Keep me posted'}
           </button>
         </div>
         <div className="wl-hp" aria-hidden="true">
@@ -109,7 +109,7 @@ export default function WaitlistForm({ id, inputRef }) {
         {message}
         {status === 'submitting' && <span className="wl-sr">Adding you…</span>}
       </p>
-      <p className="wl-note">Free during beta. One email when your spot opens. Nothing else.</p>
+      <p className="wl-note">Free during beta. Rare emails, no spam, no newsletter.</p>
     </div>
   );
 }

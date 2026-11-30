@@ -146,11 +146,11 @@ serve(async (req) => {
 
   const db = serviceClient();
   const user = await getUser(req);
-  // Invite-only beta: only admins and approved waitlist emails can run Vex.
-  if (!user || !(await hasAccess(db, user.id))) return fail("no_access");
+  // Open beta: anyone can run a few ideas; approved users get more, admins have no cap.
   const ipHash = await sha256(`${salt()}|ip|${clientIp(req)}`);
-  // Admins skip the daily cap so outreach ideas can be run in bulk.
-  const plan = runLimitPlan(user?.id ?? null, user ? await isAdmin(db, user.id) : false, await sha256(`${ipHash}|${visitorId}`), ipHash);
+  const admin = user ? await isAdmin(db, user.id) : false;
+  const approved = user && !admin ? await hasAccess(db, user.id) : admin;
+  const plan = runLimitPlan(user?.id ?? null, admin, approved, await sha256(`${ipHash}|${visitorId}`), ipHash);
   if (plan) {
     const { data: allowed, error: limitError } = await db.rpc("consume_rate_limit", { _keys: plan.keys, _limits: plan.limits });
     if (limitError) {
@@ -161,7 +161,7 @@ serve(async (req) => {
       return fail(
         "rate_limited",
         user
-          ? `You've reached today's limit of ${RUN_LIMITS.user} ideas. It resets at midnight UTC.`
+          ? `You've reached today's limit of ${approved ? RUN_LIMITS.approved : RUN_LIMITS.user} ideas. It resets at midnight UTC.`
           : `You've used today's ${RUN_LIMITS.anon} free runs. Sign up free to keep going.`,
       );
     }

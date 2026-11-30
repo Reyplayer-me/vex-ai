@@ -184,10 +184,10 @@ const WaitlistAccess = () => {
 
   return (
     <section className="mt-10">
-      <h2 className="mb-1 font-sans text-lg font-semibold text-foreground">Who can use Vex</h2>
+      <h2 className="mb-1 font-sans text-lg font-semibold text-foreground">Extra runs (approved emails)</h2>
       <p className="mb-4 text-sm text-muted-foreground">
-        Vex is invite-only. Approve an email and that person can run ideas after signing in with it. Approving doesn't
-        send an email, so let them know yourself.
+        Vex is open: anyone gets 3 free runs a day, and 10 after signing up. Approve an email to give that person 30
+        runs a day once they sign in with it. Approving doesn't send an email, so let them know yourself.
       </p>
 
       <form onSubmit={addEmail} className="mb-5 flex flex-wrap gap-2">

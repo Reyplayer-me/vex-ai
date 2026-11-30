@@ -1044,3 +1044,15 @@ a.wl-inline-link {
     transition: none !important;
   }
 }
+
+/* Open beta: send visitors straight to the app. */
+.wl-try {
+  display: inline-flex;
+  text-decoration: none;
+  margin-top: 8px;
+}
+.wl-try-note {
+  margin: 14px 0 6px;
+  font-size: 0.9rem;
+  opacity: 0.75;
+}
