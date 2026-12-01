@@ -22,6 +22,7 @@ export type Database = {
           path: string | null
           visitor_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event: string
@@ -48,6 +49,7 @@ export type Database = {
           text: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           done?: boolean
@@ -84,6 +86,7 @@ export type Database = {
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -111,6 +114,7 @@ export type Database = {
           page: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -146,7 +150,7 @@ export type Database = {
           input_hash: string
           is_sample: boolean
           overall_score: number
-          result: Json
+          result: NonNullable<Json>
           share_id: string | null
           share_image_url: string | null
           shared_at: string | null
@@ -155,6 +159,7 @@ export type Database = {
           user_id: string | null
           verdict: string
         }
+        ComputedFields: never
         Insert: {
           audience?: string | null
           claim_email?: string | null
@@ -167,7 +172,7 @@ export type Database = {
           input_hash: string
           is_sample?: boolean
           overall_score: number
-          result: Json
+          result: NonNullable<Json>
           share_id?: string | null
           share_image_url?: string | null
           shared_at?: string | null
@@ -188,7 +193,7 @@ export type Database = {
           input_hash?: string
           is_sample?: boolean
           overall_score?: number
-          result?: Json
+          result?: NonNullable<Json>
           share_id?: string | null
           share_image_url?: string | null
           shared_at?: string | null
@@ -207,6 +212,7 @@ export type Database = {
           id: string
           visitor_id: string
         }
+        ComputedFields: never
         Insert: {
           answer: string
           comment?: string | null
@@ -241,6 +247,7 @@ export type Database = {
           user_id: string
           weekly_checkin: boolean
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -283,6 +290,7 @@ export type Database = {
           day: string
           key: string
         }
+        ComputedFields: never
         Insert: {
           count?: number
           day?: string
@@ -301,6 +309,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -328,6 +337,7 @@ export type Database = {
           user_id: string
           validation_result: Json | null
         }
+        ComputedFields: never
         Insert: {
           build_plan_result?: Json | null
           created_at?: string
@@ -362,17 +372,18 @@ export type Database = {
         Row: {
           created_at: string
           input_hash: string
-          result: Json
+          result: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           input_hash: string
-          result: Json
+          result: NonNullable<Json>
         }
         Update: {
           created_at?: string
           input_hash?: string
-          result?: Json
+          result?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -389,6 +400,7 @@ export type Database = {
           utm_medium: string | null
           utm_source: string | null
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           created_at?: string
@@ -425,6 +437,7 @@ export type Database = {
           utm_medium: string | null
           utm_source: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: never
@@ -450,6 +463,7 @@ export type Database = {
           created_at: string
           ip_hash: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           ip_hash: string
@@ -469,6 +483,7 @@ export type Database = {
           utm_source: string | null
           views: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
     }
@@ -513,8 +528,14 @@ export type Database = {
           views: number
         }[]
       }
-      admin_waitlist_total: { Args: never; Returns: number }
-      cleanup_stale_data: { Args: never; Returns: undefined }
+      admin_waitlist_total: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      cleanup_stale_data: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       consume_rate_limit: {
         Args: { _keys: string[]; _limits: number[] }
         Returns: boolean
@@ -532,7 +553,7 @@ export type Database = {
         }[]
       }
       get_sample_report: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           audience: string
           created_at: string
@@ -550,7 +571,7 @@ export type Database = {
         }
         Returns: boolean
       }
-      my_app_access: { Args: never; Returns: boolean }
+      my_app_access: { Args: Record<PropertyKey, never>; Returns: boolean }
       refund_rate_limit: { Args: { _keys: string[] }; Returns: undefined }
       set_sample_idea: {
         Args: { _idea_id: string; _on?: boolean }
