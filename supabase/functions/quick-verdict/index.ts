@@ -261,8 +261,15 @@ serve(async (req) => {
       } catch (err) {
         const e = err instanceof VexError ? err : new VexError("internal", err instanceof Error ? err.message : String(err));
         console.error("quick-verdict failed", { code: e.code, detail: e.detail });
-        if (plan) await db.rpc("refund_rate_limit", { _keys: plan.keys });
         sse(controller, "error", { error: e.code, message: e.userMessage ?? friendly(e.code), retryable: e.code === "internal" || e.code === "busy" });
+        if (plan) {
+          try {
+            const { error: refundError } = await db.rpc("refund_rate_limit", { _keys: plan.keys });
+            if (refundError) console.error("quick-verdict: rate limit refund failed");
+          } catch {
+            console.error("quick-verdict: rate limit refund failed");
+          }
+        }
       } finally {
         controller.close();
       }
