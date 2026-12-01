@@ -2,7 +2,7 @@
 
 ## Vex verdict-first improvement brief
 - [ ] Clean landing page, unify five advisors, mobile-first idea entry and honest beta pricing.
-- [ ] Allow valid emails and Google sign-in.
+- [ ] Keep valid email sign-in and make Google sign-in reliable across live, preview, and report unlock.
 - [ ] Add evidence-backed anonymous validation with server limits, caching and friendly recovery.
 - [ ] Generate genuine sample report, downloadable cards and opt-in public summary sharing.
 - [ ] Unlock saved full reports, My ideas, assumptions, data deletion and optional weekly check-ins.

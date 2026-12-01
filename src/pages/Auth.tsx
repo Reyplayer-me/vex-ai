@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Mail, Lock, ArrowRight, Eye, EyeOff, CheckCircle } from "lucide-react";
 import { z } from "zod";
 import vexWordmark from "@/assets/vex-wordmark.png";
-import { lovable } from "@/integrations/lovable/index";
+import { googleErrorMessage, startGoogleSignIn } from "@/lib/google-auth";
 import { GoogleLogo } from "@/components/GoogleLogo";
 import { authSchema } from "@/lib/auth-validation";
 
@@ -237,9 +237,9 @@ const Auth = () => {
           <Button variant="google" size="lg" className="mb-6 w-full px-3 text-sm" disabled={loading} onClick={async () => {
             setLoading(true);
             try {
-              const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: `${window.location.origin}/auth?mode=login&next=${encodeURIComponent(next)}` });
-              if (result.error) toast({ title: "Google sign-in didn't finish", description: "If no Google window opened, allow pop-ups for this site and try again — or continue with email.", variant: "destructive" });
-            } catch { toast({ title: "Google sign-in didn't finish", description: "If no Google window opened, allow pop-ups for this site and try again — or continue with email.", variant: "destructive" }); }
+              const result = await startGoogleSignIn(next);
+              if (result.error) toast({ title: "Google sign-in didn't finish", description: googleErrorMessage(result.error), variant: "destructive" });
+            } catch (error) { toast({ title: "Google sign-in didn't finish", description: googleErrorMessage(error), variant: "destructive" }); }
             finally { setLoading(false); }
           }}><GoogleLogo />Continue with Google</Button>
           <form onSubmit={handleSubmit} className="space-y-4">

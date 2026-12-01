@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { GoogleLogo } from "@/components/GoogleLogo";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
+import { googleErrorMessage, startGoogleSignIn } from "@/lib/google-auth";
 import { rememberEmail, VexApiError } from "@/lib/vex-api";
 import { track } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
@@ -49,6 +49,7 @@ export const UnlockReport = ({ ideaId, claimToken, signedIn, generating, error, 
   const [technical, setTechnical] = useState<boolean | null>(recallTechnical(ideaId));
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [googlePending, setGooglePending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const redirect = `${window.location.origin}/idea/${ideaId}?unlock=1`;
 
@@ -86,12 +87,15 @@ export const UnlockReport = ({ ideaId, claimToken, signedIn, generating, error, 
 
   const google = async () => {
     setFormError(null);
-    track("email_submitted");
+    setGooglePending(true);
     try {
-      const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: redirect });
-      if (result.error) setFormError("Google sign-in didn't finish. If no Google window opened, allow pop-ups for this site and try again — or use your email.");
-    } catch {
-      setFormError("Google sign-in didn't finish. If no Google window opened, allow pop-ups for this site and try again — or use your email.");
+      try { track("email_submitted"); } catch { /* Analytics must never block sign-in. */ }
+      const result = await startGoogleSignIn(redirect);
+      if (result.error) setFormError(googleErrorMessage(result.error));
+    } catch (error) {
+      setFormError(googleErrorMessage(error));
+    } finally {
+      setGooglePending(false);
     }
   };
 
@@ -150,9 +154,9 @@ export const UnlockReport = ({ ideaId, claimToken, signedIn, generating, error, 
         </p>
       ) : (
         <div className="space-y-3">
-          <Button variant="google" size="lg" className="w-full" onClick={google} disabled={technical === null}>
-            <GoogleLogo />
-            Continue with Google
+          <Button variant="google" size="lg" className="w-full" onClick={google} disabled={technical === null || googlePending}>
+            {googlePending ? <Loader2 className="animate-spin" aria-hidden /> : <GoogleLogo />}
+            {googlePending ? "Waiting for Google…" : "Continue with Google"}
           </Button>
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <span className="h-px flex-1 bg-border" />
