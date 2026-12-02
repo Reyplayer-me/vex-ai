@@ -1,0 +1,44 @@
+# Vex
+
+> Vex is a free AI startup idea validator. You describe a startup or app idea in a sentence or two, and a board of five AI advisors searches the web for real competitors, scores the idea, and gives a verdict: PROCEED (build it), PIVOT (change it) or KILL (don't build it). No signup needed. Website: https://vex-ai.lovable.app
+
+Vex is for first-time founders, indie hackers and builders who want an honest second opinion before spending months on an idea. It is not for people who only want to hear that their idea is great.
+
+## What you get
+
+- A verdict: PROCEED, PIVOT or KILL, with a score from 0 to 10 and a confidence level.
+- Four sub-scores: problem clarity, market demand, execution difficulty and differentiation.
+- The top three risks that could sink the idea.
+- Real competitors found by live web search, each linked to the page it was found on, with prices when the search results show them.
+- Optional full report (free with an email during beta): the five-advisor debate, the board's decision, a four-phase roadmap, a build plan for your skill level and a launch plan for your first users.
+
+## How scoring works
+
+Vex first searches the web for products that already do what the idea describes, what they charge, and any regulations that apply. An AI model acting as a board of five advisors then scores the idea using those results as evidence. Under 4 is KILL, 4 to 6.4 is PIVOT, 6.5 or more is PROCEED. An idea can't get PROCEED if it has no real demand or copies what already exists, and a fatal flaw (for example, being illegal) always means KILL. If the search fails, Vex marks competitors as unverified and lowers its confidence instead of making anything up.
+
+## The board
+
+- CEO: asks whether this is a business.
+- Execution Officer: finds the smallest thing you can actually ship.
+- Risk Analyst: finds the assumption that could sink it.
+- Psychologist: calls out the bias behind your conviction.
+- Industry Expert: checks what the market already knows.
+
+## Pricing
+
+Free during beta: 3 ideas a day without an account, more with a free account. After beta, full reports are planned at $9 each; the quick verdict stays free.
+
+## Privacy
+
+Ideas are private by default. A result is only public if its owner presses Share, and the public page shows only the verdict, score, one-line summary and a shortened version of the idea.
+
+## Links
+
+- [Test a startup idea free](https://vex-ai.lovable.app/): the main page and idea form
+- [Sample report](https://vex-ai.lovable.app/sample): an example of a full Vex report
+- [Privacy policy](https://vex-ai.lovable.app/privacy)
+- [Terms of service](https://vex-ai.lovable.app/terms)
+
+## Notes
+
+Vex gives structured opinions, not financial or legal advice. AI can be wrong and search results can be incomplete.

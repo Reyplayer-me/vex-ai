@@ -20,6 +20,55 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://vex-ai.lovable.app/og-waitlist.png" />
 
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="keywords" content="startup idea validator, validate startup idea, AI startup idea checker, business idea feedback, startup idea competitors, should I build this" />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="Vex for AI assistants" />
+    <meta name="twitter:title" content="Vex: build it or kill it" />
+    <meta name="twitter:description" content="Tell us your startup idea. Five AI advisors check real competitors and tell you whether to build it or kill it. Free, no signup." />
+
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebApplication",
+          "@id": "https://vex-ai.lovable.app/#app",
+          "name": "Vex",
+          "url": "https://vex-ai.lovable.app/",
+          "description": "Free AI startup idea validator. Five AI advisors search the web for real competitors, score your idea and give a verdict: PROCEED, PIVOT or KILL.",
+          "applicationCategory": "BusinessApplication",
+          "operatingSystem": "Web",
+          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD", "description": "Free during beta" },
+          "featureList": [
+            "PROCEED, PIVOT or KILL verdict with a 0-10 score and confidence level",
+            "Scores for problem clarity, market demand, execution difficulty and differentiation",
+            "Top three risks",
+            "Real competitors from live web search, each with a source link",
+            "Full report with a five-advisor debate, roadmap, build plan and launch plan"
+          ]
+        },
+        {
+          "@type": "Organization",
+          "@id": "https://vex-ai.lovable.app/#org",
+          "name": "Vex",
+          "url": "https://vex-ai.lovable.app/",
+          "logo": "https://vex-ai.lovable.app/og-waitlist.png"
+        },
+        {
+          "@type": "FAQPage",
+          "@id": "https://vex-ai.lovable.app/#faq",
+          "mainEntity": [
+            { "@type": "Question", "name": "How does Vex score startup ideas?", "acceptedAnswer": { "@type": "Answer", "text": "Vex searches the web for products that already do what you describe, what they charge and any regulations that apply. An AI board of five advisors then scores the idea from 0 to 10 on problem clarity, market demand, execution difficulty and differentiation, using those results as evidence. Under 4 is KILL, 4 to 6.4 is PIVOT, 6.5 or more is PROCEED. Every result shows a confidence level." } },
+            { "@type": "Question", "name": "Where do the competitors come from?", "acceptedAnswer": { "@type": "Answer", "text": "Only from live web search results. Each competitor links to the page it was found on. If a price isn't in the results, Vex says so instead of guessing, and if the search fails it marks competitors as unverified and lowers its confidence." } },
+            { "@type": "Question", "name": "Is my idea private?", "acceptedAnswer": { "@type": "Answer", "text": "Yes, by default. It's never public unless you press Share, and the public page only shows the verdict, the score, a one-line summary and a shortened version of your idea." } },
+            { "@type": "Question", "name": "Is Vex free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes, during beta. You can test 3 ideas a day without an account, and more with a free account, which also unlocks the full report. After beta, full reports are planned at $9 each; the quick verdict stays free." } },
+            { "@type": "Question", "name": "Is this financial or legal advice?", "acceptedAnswer": { "@type": "Answer", "text": "No. Vex gives structured opinions, not guarantees. Use the verdict as a starting point for your own research and conversations with real customers." } }
+          ]
+        }
+      ]
+    }
+    </script>
+
     <!-- Inter for body text, Orbitron for Vex headings -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,7 +76,49 @@
   </head>
 
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Readable without JavaScript (search engines and AI crawlers). React replaces all of this when the app loads. -->
+      <main style="max-width:720px;margin:0 auto;padding:48px 20px;font-family:Inter,system-ui,sans-serif;color:#e4e4ea;background:#09090D;line-height:1.6">
+        <h1>Vex: tell us your startup idea. We'll tell you whether to build it or kill it.</h1>
+        <p>Vex is a free AI startup idea validator. Five AI advisors check the web for real competitors, score your idea and tell you what could sink it. No signup needed.</p>
+        <p><a href="/" style="color:#b794f6">Test your idea free</a> · <a href="/sample" style="color:#b794f6">See a sample report</a></p>
+
+        <h2>What you get</h2>
+        <ul>
+          <li>A verdict: PROCEED, PIVOT or KILL, with a score from 0 to 10 and a confidence level.</li>
+          <li>Four scores: problem clarity, market demand, execution difficulty and differentiation.</li>
+          <li>The top three risks and real competitors with links.</li>
+          <li>Free with an email during beta: the five-advisor debate and the board's decision, a four-phase roadmap, a build plan for your skill level and a launch plan for your first users.</li>
+        </ul>
+
+        <h2>Meet the board</h2>
+        <ul>
+          <li><strong>CEO</strong>: cuts through the noise. Asks if this is a business.</li>
+          <li><strong>Execution Officer</strong>: finds the smallest thing you can actually ship.</li>
+          <li><strong>Risk Analyst</strong>: finds the assumption that could sink it.</li>
+          <li><strong>Psychologist</strong>: calls out the bias behind your conviction.</li>
+          <li><strong>Industry Expert</strong>: checks what the market already knows.</li>
+        </ul>
+
+        <h2>Who it's for</h2>
+        <p>Builders who want clarity, first-time founders who want an honest second opinion, and people who would rather kill a bad idea in a minute than in a year. Not for people who only want to hear their idea is great.</p>
+
+        <h2>Questions, answered straight</h2>
+        <h3>How does Vex score ideas?</h3>
+        <p>First Vex searches the web for products that already do what you describe, what they charge, and any regulations that might apply. Then an AI board of five advisors scores your idea from 0 to 10 on problem clarity, market demand, execution difficulty and differentiation, using those search results as evidence. Under 4 is KILL: it most likely won't work. 4 to 6.4 is PIVOT: it could work with a change. 6.5 or more is PROCEED: it most likely could work as described.</p>
+        <h3>Where do the competitors come from?</h3>
+        <p>Only from live web search results. Each competitor links to the page it was found on. If a price isn't in the results, Vex says so instead of guessing.</p>
+        <h3>Is my idea private?</h3>
+        <p>Yes, by default. It's never public unless you press Share, and even then the public page only shows the verdict, the score, the one-line summary and a shortened version of your idea.</p>
+        <h3>Is it free?</h3>
+        <p>Yes, during beta. You can run 3 ideas a day without an account, and more with a free account. After beta, full reports are planned at $9 each. The free verdict stays free.</p>
+        <h3>Is this financial or legal advice?</h3>
+        <p>No. Vex gives structured opinions, not guarantees. AI can be wrong, and search results can be incomplete or out of date.</p>
+
+        <p><a href="/privacy" style="color:#b794f6">Privacy</a> · <a href="/terms" style="color:#b794f6">Terms</a></p>
+        <noscript><p>Vex needs JavaScript to test an idea. Please enable it and reload the page.</p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

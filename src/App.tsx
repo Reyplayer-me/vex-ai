@@ -16,6 +16,7 @@ import Admin from "./pages/Admin";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import TermsOfService from "./pages/TermsOfService";
 import NotFound from "./pages/NotFound";
+import RouteMeta from "@/components/RouteMeta";
 import { trackVisit } from "@/lib/analytics";
 
 // The waitlist is its own page with its own styles; load it only when visited.
@@ -49,6 +50,7 @@ const App = () => (
         <Sonner />
         <BrowserRouter>
           <RouteEffects />
+          <RouteMeta />
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/auth" element={<Auth />} />
