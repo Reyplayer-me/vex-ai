@@ -51,7 +51,8 @@ export const UnlockReport = ({ ideaId, claimToken, signedIn, generating, error, 
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [googlePending, setGooglePending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const redirect = `${window.location.origin}/idea/${ideaId}?unlock=1`;
+  const returnPath = `/idea/${ideaId}?unlock=1`;
+  const redirect = `${window.location.origin}${returnPath}`;
 
   const chooseTechnical = (v: boolean) => {
     setTechnical(v);
@@ -90,7 +91,7 @@ export const UnlockReport = ({ ideaId, claimToken, signedIn, generating, error, 
     setGooglePending(true);
     try {
       try { track("email_submitted"); } catch { /* Analytics must never block sign-in. */ }
-      const result = await startGoogleSignIn(redirect);
+      const result = await startGoogleSignIn(returnPath);
       if (result.error) setFormError(googleErrorMessage(result.error));
     } catch (error) {
       setFormError(googleErrorMessage(error));
