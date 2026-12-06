@@ -131,6 +131,8 @@ const RUNS_KEY = "vex-runs";
 export interface LocalRun extends RunResult {
   idea: string;
   audience: string;
+  /** Full report generated without an account, kept with the run on this device. */
+  report?: FullReport | null;
 }
 
 export function loadLocalRuns(): Record<string, LocalRun> {
@@ -187,8 +189,10 @@ export const unshareIdea = (id: string, token: string | null) =>
 export const deleteMyData = () => callFunction<{ ok: true }>("idea-actions", { action: "delete_my_data" });
 
 /** Generates (or reloads) the full report; retries once if the server failed. */
-export async function requestFullReport(ideaId: string, technical: boolean) {
-  const call = () => callFunction<{ report: FullReport; technical: boolean; reused: boolean }>("full-report", { ideaId, technical });
+/** Signed-in owners are recognised by their session; anonymous owners pass the run's claim token. */
+export async function requestFullReport(ideaId: string, technical: boolean, claimToken: string | null = null) {
+  const payload = claimToken ? { ideaId, technical, claimToken, visitorId: getVisitorId() } : { ideaId, technical };
+  const call = () => callFunction<{ report: FullReport; technical: boolean; reused: boolean }>("full-report", payload);
   try {
     return await call();
   } catch (err) {

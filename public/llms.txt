@@ -10,7 +10,7 @@ Vex is for first-time founders, indie hackers and builders who want an honest se
 - Four sub-scores: problem clarity, market demand, execution difficulty and differentiation.
 - The top three risks that could sink the idea.
 - Real competitors found by live web search, each linked to the page it was found on, with prices when the search results show them.
-- Optional full report (free with an email during beta): the five-advisor debate, the board's decision, a four-phase roadmap, a build plan for your skill level and a launch plan for your first users.
+- Optional full report (free during beta, no signup needed): the five-advisor debate, the board's decision, a four-phase roadmap, a build plan for your skill level and a launch plan for your first users.
 
 ## How scoring works
 

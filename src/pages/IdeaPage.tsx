@@ -7,11 +7,11 @@ import Footer from "@/components/landing/Footer";
 import { Button } from "@/components/ui/button";
 import { VerdictResult } from "@/components/verdict/VerdictResult";
 import { ShareVerdict } from "@/components/verdict/ShareVerdict";
-import { recallTechnical, UnlockReport } from "@/components/verdict/UnlockReport";
+import { recallTechnical, SaveReport, UnlockReport } from "@/components/verdict/UnlockReport";
 import { FullReportView } from "@/components/verdict/FullReportView";
 import { AssumptionsChecklist } from "@/components/verdict/AssumptionsChecklist";
 import { supabase } from "@/integrations/supabase/client";
-import { claimIdeas, fetchIdea, loadLocalRuns, requestFullReport, VexApiError, type LocalRun } from "@/lib/vex-api";
+import { claimIdeas, fetchIdea, loadLocalRuns, requestFullReport, saveLocalRun, VexApiError, type LocalRun } from "@/lib/vex-api";
 import { track } from "@/lib/analytics";
 import type { FullReport, QuickVerdict } from "@/types/verdict";
 
@@ -30,7 +30,7 @@ const fromRun = (run: LocalRun): View => ({
   result: run.result,
   claimToken: run.claimToken,
   shareId: null,
-  report: null,
+  report: run.report ?? null,
 });
 
 const IdeaPage = () => {
@@ -98,8 +98,14 @@ const IdeaPage = () => {
       setReportError(null);
       track("full_report_requested");
       try {
-        const { report, reused } = await requestFullReport(id, technical);
+        const token = view?.claimToken ?? null;
+        const { report, reused } = await requestFullReport(id, technical, token);
         setView((v) => (v ? { ...v, report } : v));
+        if (token) {
+          // No account: keep the report with the run on this device so it reopens.
+          const local = loadLocalRuns()[id] ?? (location.state as { run?: LocalRun } | null)?.run;
+          if (local) saveLocalRun({ ...local, report });
+        }
         if (!reused) track("idea_tracker_created");
         track("full_report_viewed");
       } catch (err) {
@@ -108,7 +114,7 @@ const IdeaPage = () => {
         setGenerating(false);
       }
     },
-    [id],
+    [id, view?.claimToken, location.state],
   );
 
   // Coming back from the email link or Google: start the report straight away.
@@ -176,7 +182,11 @@ const IdeaPage = () => {
               <>
                 <h2 className="pt-4 text-2xl font-semibold text-foreground">Full report</h2>
                 <FullReportView report={view.report} />
-                {user && <AssumptionsChecklist ideaId={view.id} userId={user.id} />}
+                {user && !view.claimToken ? (
+                  <AssumptionsChecklist ideaId={view.id} userId={user.id} />
+                ) : (
+                  <SaveReport ideaId={view.id} claimToken={view.claimToken} />
+                )}
               </>
             ) : (
               <UnlockReport

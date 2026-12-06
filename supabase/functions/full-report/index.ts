@@ -1,12 +1,15 @@
-// Full report for a signed-in owner: boardroom debate, roadmap, build plan and
-// launch plan, generated once per idea and saved. Limited per account per day.
+// Full report for an idea's owner: boardroom debate, roadmap, build plan and
+// launch plan, generated once per idea and saved. Owners are signed-in users, or
+// anonymous visitors holding the claim token quick-verdict gave them, so nobody
+// has to sign in to read their report. Limited per account (or visitor and IP) per day.
 /* eslint-disable @typescript-eslint/no-explicit-any -- request bodies and AI output are untyped JSON; every field is checked before use */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import {
-  aiToolCall, asData, cleanList, cleanText, corsHeaders, DATA_RULE, fail, getUser, json, serviceClient, VexError,
+  aiToolCall, asData, cleanList, cleanText, clientIp, corsHeaders, DATA_RULE, fail, getUser, json, salt, serviceClient, sha256, VexError,
 } from "../_shared/vex.ts";
 
 const DAILY_FULL_REPORTS = 3;
+const ANON_IP_FULL_REPORTS = 10; // backstop for many visitor ids behind one IP
 const ROLES = ["CEO", "Execution Officer", "Risk Analyst", "Psychologist", "Industry Expert"] as const;
 
 const str = { type: "string" };
@@ -222,7 +225,6 @@ function validateLaunch(d: any) {
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   const user = await getUser(req);
-  if (!user) return fail("unauthorized");
 
   let body: any;
   try {
@@ -232,16 +234,36 @@ serve(async (req) => {
   }
   const ideaId = typeof body?.ideaId === "string" ? body.ideaId : "";
   const technical = body?.technical === true;
+  const claimToken = typeof body?.claimToken === "string" ? body.claimToken : "";
+  const visitorId = typeof body?.visitorId === "string" ? body.visitorId.slice(0, 64) : "";
   if (!/^[0-9a-f-]{36}$/i.test(ideaId)) return fail("invalid_input");
+  if (!user && claimToken.length <= 10) return fail("unauthorized");
 
   const db = serviceClient();
-  const { data: idea } = await db.from("ideas").select("*").eq("id", ideaId).eq("user_id", user.id).maybeSingle();
+  let idea: any = null;
+  if (user) {
+    ({ data: idea } = await db.from("ideas").select("*").eq("id", ideaId).eq("user_id", user.id).maybeSingle());
+  }
+  if (!idea && claimToken.length > 10) {
+    const { data } = await db.from("ideas").select("*").eq("id", ideaId).is("user_id", null).maybeSingle();
+    if (data && data.claim_token_hash === (await sha256(claimToken))) idea = data;
+  }
   if (!idea) return fail("not_found");
   if (idea.full_report) return json({ report: idea.full_report, technical: idea.technical_founder, reused: true });
 
+  let limitKeys: string[];
+  let limitCaps: number[];
+  if (user) {
+    limitKeys = [`full:${user.id}`];
+    limitCaps = [DAILY_FULL_REPORTS];
+  } else {
+    const ipHash = await sha256(`${salt()}|ip|${clientIp(req)}`);
+    limitKeys = [`full:v:${await sha256(`${ipHash}|${visitorId}`)}`, `full:ip:${ipHash}`];
+    limitCaps = [DAILY_FULL_REPORTS, ANON_IP_FULL_REPORTS];
+  }
   const { data: allowed, error: limitError } = await db.rpc("consume_rate_limit", {
-    _keys: [`full:${user.id}`],
-    _limits: [DAILY_FULL_REPORTS],
+    _keys: limitKeys,
+    _limits: limitCaps,
   });
   if (limitError) {
     console.error("full-report: rate limit check failed", limitError.message);
@@ -314,7 +336,7 @@ ${TONE}`,
     if (saveError) throw new VexError("internal", `save failed: ${saveError.message}`);
 
     const { count } = await db.from("assumptions").select("id", { count: "exact", head: true }).eq("idea_id", idea.id);
-    if (!count) {
+    if (!count && user) {
       const seeded = [
         ...idea.result.top_risks.map((risk: string) => `Test: ${risk}`.slice(0, 300)),
         "Talk to 5 potential users about the problem (not your solution)",
@@ -327,7 +349,7 @@ ${TONE}`,
   } catch (err) {
     const e = err instanceof VexError ? err : new VexError("internal", err instanceof Error ? err.message : String(err));
     console.error("full-report failed", { code: e.code, detail: e.detail });
-    await db.rpc("refund_rate_limit", { _keys: [`full:${user.id}`] });
+    await db.rpc("refund_rate_limit", { _keys: limitKeys });
     return fail(e.code);
   }
 });

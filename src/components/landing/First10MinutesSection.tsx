@@ -3,7 +3,7 @@ import AnimatedSection from "./AnimatedSection";
 const steps = [
   { time: "1 min", title: "Type your idea", description: "No signup. One or two sentences is enough." },
   { time: "~1 min", title: "Get the verdict", description: "PROCEED, PIVOT or KILL, four scores, the top three risks and real competitors with links." },
-  { time: "~3 min", title: "Unlock the full report", description: "Free with an email during beta: the five-advisor debate and the board's decision." },
+  { time: "~3 min", title: "Unlock the full report", description: "Free during beta, no signup: the five-advisor debate and the board's decision." },
   { time: "~5 min", title: "Get the plan", description: "A four-phase roadmap, a build plan for your skill level and a launch plan for your first users." },
 ];
 

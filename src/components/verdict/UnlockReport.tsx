@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Loader2, Lock, Mail } from "lucide-react";
+import { BookmarkCheck, FileText, Loader2, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,19 +45,103 @@ interface Props {
   onGenerate: (technical: boolean) => void;
 }
 
+// The full report opens straight away: signed-in owners and anonymous visitors
+// holding the run's claim token can both generate it. Signing in is only offered
+// afterwards, to save the report (SaveReport).
 export const UnlockReport = ({ ideaId, claimToken, signedIn, generating, error, onGenerate }: Props) => {
   const [technical, setTechnical] = useState<boolean | null>(recallTechnical(ideaId));
-  const [email, setEmail] = useState("");
-  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
-  const [googlePending, setGooglePending] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-  const returnPath = `/idea/${ideaId}?unlock=1`;
-  const redirect = `${window.location.origin}${returnPath}`;
+  const canGenerate = signedIn || !!claimToken;
 
   const chooseTechnical = (v: boolean) => {
     setTechnical(v);
     rememberTechnical(ideaId, v);
   };
+
+  return (
+    <section className="rounded-xl border border-cta/40 bg-card/70 p-5" aria-labelledby="unlock-heading">
+      <h2 id="unlock-heading" className="mb-1 font-sans text-lg font-semibold text-foreground">
+        <FileText className="mr-2 inline h-4 w-4 align-[-2px] text-cta" aria-hidden />
+        Get the full report <span className="whitespace-nowrap text-sm font-normal text-muted-foreground">(free, no signup)</span>
+      </h2>
+      <ul className="mb-5 mt-3 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+        {INCLUDES.map((x) => (
+          <li key={x}>{x}</li>
+        ))}
+      </ul>
+
+      <fieldset className="mb-5">
+        <legend className="mb-2 text-sm font-medium text-foreground">Do you write code?</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { v: true, label: "Yes, I code" },
+            { v: false, label: "No, I don't" },
+          ].map((o) => (
+            <Button
+              key={o.label}
+              type="button"
+              variant="outline"
+              aria-pressed={technical === o.v}
+              onClick={() => chooseTechnical(o.v)}
+              className={cn("h-12", technical === o.v && "border-cta bg-cta/10")}
+            >
+              {o.label}
+            </Button>
+          ))}
+        </div>
+      </fieldset>
+
+      {canGenerate ? (
+        <>
+          <Button
+            variant="cta"
+            size="xl"
+            className="w-full font-semibold"
+            disabled={technical === null || generating}
+            onClick={() => technical !== null && onGenerate(technical)}
+          >
+            {generating ? (
+              <>
+                <Loader2 className="animate-spin" aria-hidden /> The board is writing your report (about a minute)...
+              </>
+            ) : (
+              "Get my full report"
+            )}
+          </Button>
+          {technical === null && <p className="mt-2 text-xs text-muted-foreground">Answer the coding question first so the build plan fits you.</p>}
+          {error && (
+            <p role="alert" className="mt-3 text-sm text-verdict-kill">
+              {error}
+            </p>
+          )}
+        </>
+      ) : (
+        <SignInForm ideaId={ideaId} claimToken={claimToken} disabled={technical === null} unlock />
+      )}
+    </section>
+  );
+};
+
+/** Shown under a report read without an account: sign in to keep it and track the plan. */
+export const SaveReport = ({ ideaId, claimToken }: { ideaId: string; claimToken: string | null }) => (
+  <section className="rounded-xl border border-border bg-card/70 p-5" aria-labelledby="save-heading">
+    <h2 id="save-heading" className="mb-1 font-sans text-lg font-semibold text-foreground">
+      <BookmarkCheck className="mr-2 inline h-4 w-4 align-[-2px] text-cta" aria-hidden />
+      Save this report <span className="text-sm font-normal text-muted-foreground">(optional)</span>
+    </h2>
+    <p className="mb-4 text-sm text-muted-foreground">
+      Right now it's saved only in this browser. Sign in to keep it on any device and tick off assumptions as you test them.
+    </p>
+    <SignInForm ideaId={ideaId} claimToken={claimToken} />
+  </section>
+);
+
+const SignInForm = ({ ideaId, claimToken, disabled = false, unlock = false }: { ideaId: string; claimToken: string | null; disabled?: boolean; unlock?: boolean }) => {
+  const [email, setEmail] = useState("");
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [googlePending, setGooglePending] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const returnPath = unlock ? `/idea/${ideaId}?unlock=1` : `/idea/${ideaId}`;
+  const redirect = `${window.location.origin}${returnPath}`;
 
   const sendLink = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,101 +184,52 @@ export const UnlockReport = ({ ideaId, claimToken, signedIn, generating, error, 
     }
   };
 
+  if (state === "sent") {
+    return (
+      <p className="rounded-lg bg-muted p-4 text-sm text-foreground" role="status">
+        Check your inbox for a sign-in link from Vex. Open it to save this report to your account. It works on any device.
+      </p>
+    );
+  }
+
   return (
-    <section className="rounded-xl border border-cta/40 bg-card/70 p-5" aria-labelledby="unlock-heading">
-      <h2 id="unlock-heading" className="mb-1 font-sans text-lg font-semibold text-foreground">
-        <Lock className="mr-2 inline h-4 w-4 align-[-2px] text-cta" aria-hidden />
-        Get the full report <span className="whitespace-nowrap text-sm font-normal text-muted-foreground">(free during beta)</span>
-      </h2>
-      <ul className="mb-5 mt-3 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-        {INCLUDES.map((x) => (
-          <li key={x}>{x}</li>
-        ))}
-      </ul>
-
-      <fieldset className="mb-5">
-        <legend className="mb-2 text-sm font-medium text-foreground">Do you write code?</legend>
-        <div className="grid grid-cols-2 gap-2">
-          {[
-            { v: true, label: "Yes, I code" },
-            { v: false, label: "No, I don't" },
-          ].map((o) => (
-            <Button
-              key={o.label}
-              type="button"
-              variant="outline"
-              aria-pressed={technical === o.v}
-              onClick={() => chooseTechnical(o.v)}
-              className={cn("h-12", technical === o.v && "border-cta bg-cta/10")}
-            >
-              {o.label}
-            </Button>
-          ))}
+    <div className="space-y-3">
+      <Button variant="google" size="lg" className="w-full" onClick={google} disabled={disabled || googlePending}>
+        {googlePending ? <Loader2 className="animate-spin" aria-hidden /> : <GoogleLogo />}
+        {googlePending ? "Waiting for Google…" : "Continue with Google"}
+      </Button>
+      <div className="flex items-center gap-3 text-xs text-muted-foreground">
+        <span className="h-px flex-1 bg-border" />
+        or
+        <span className="h-px flex-1 bg-border" />
+      </div>
+      <form onSubmit={sendLink} className="space-y-2">
+        <Label htmlFor={`email-${ideaId}`} className="sr-only">
+          Email
+        </Label>
+        <div className="relative">
+          <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input
+            id={`email-${ideaId}`}
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="h-12 pl-10 text-base"
+          />
         </div>
-      </fieldset>
-
-      {signedIn ? (
-        <Button
-          variant="cta"
-          size="xl"
-          className="w-full font-semibold"
-          disabled={technical === null || generating}
-          onClick={() => technical !== null && onGenerate(technical)}
-        >
-          {generating ? (
-            <>
-              <Loader2 className="animate-spin" aria-hidden /> The board is writing your report (about a minute)...
-            </>
-          ) : (
-            "Unlock my full report"
-          )}
+        <Button type="submit" variant="cta" size="lg" className="w-full font-semibold" disabled={disabled || state === "sending"}>
+          {state === "sending" ? "Sending..." : "Email me a sign-in link"}
         </Button>
-      ) : state === "sent" ? (
-        <p className="rounded-lg bg-muted p-4 text-sm text-foreground" role="status">
-          Check your inbox for a sign-in link from Vex. Open it and your full report will start generating. If you open it on another device, it still works.
-        </p>
-      ) : (
-        <div className="space-y-3">
-          <Button variant="google" size="lg" className="w-full" onClick={google} disabled={technical === null || googlePending}>
-            {googlePending ? <Loader2 className="animate-spin" aria-hidden /> : <GoogleLogo />}
-            {googlePending ? "Waiting for Google…" : "Continue with Google"}
-          </Button>
-          <div className="flex items-center gap-3 text-xs text-muted-foreground">
-            <span className="h-px flex-1 bg-border" />
-            or
-            <span className="h-px flex-1 bg-border" />
-          </div>
-          <form onSubmit={sendLink} className="space-y-2">
-            <Label htmlFor="unlock-email" className="sr-only">
-              Email
-            </Label>
-            <div className="relative">
-              <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-              <Input
-                id="unlock-email"
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="h-12 pl-10 text-base"
-              />
-            </div>
-            <Button type="submit" variant="cta" size="lg" className="w-full font-semibold" disabled={technical === null || state === "sending"}>
-              {state === "sending" ? "Sending..." : "Email me a sign-in link"}
-            </Button>
-          </form>
-          {technical === null && <p className="text-xs text-muted-foreground">Answer the coding question first so the build plan fits you.</p>}
-          <p className="text-xs text-muted-foreground">We use your email to save your report and sign you in. No spam.</p>
-        </div>
-      )}
-
-      {(formError || error) && (
-        <p role="alert" className="mt-3 text-sm text-verdict-kill">
-          {formError ?? error}
+      </form>
+      <p className="text-xs text-muted-foreground">We use your email only to save your reports and sign you in. No spam.</p>
+      {formError && (
+        <p role="alert" className="text-sm text-verdict-kill">
+          {formError}
         </p>
       )}
-    </section>
+    </div>
   );
 };
