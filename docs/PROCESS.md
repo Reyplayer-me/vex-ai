@@ -1,0 +1,155 @@
+# Vex: build and growth log
+
+One place for everything we've done on Vex: what was built, how we market it, what the numbers say, and what we decided and why. **Add to it whenever something ships or changes** (see [How to keep this up to date](#how-to-keep-this-up-to-date)).
+
+Last updated: 2026-12-06
+
+---
+
+## 1. Where Vex stands today
+
+- **Product:** a founder types a startup idea. Five AI advisors (CEO, Execution Officer, Risk Analyst, Psychologist, Industry Expert) search the web for real competitors, score the idea on four sub-scores and give a verdict: **PROCEED, PIVOT or KILL**. Live at https://vex-ai.lovable.app
+- **Access:** open to everyone. The free verdict needs no signup (3 runs a day per visitor, 10 when signed in). From 2026-12-06 the full report also opens with no signup; signing in is only offered afterwards, to save the report.
+- **Pricing:** free during beta. A $9 full report is planned. **Current focus is usage, not payment.**
+- **Stack:** Vite + React + Tailwind/shadcn front end on Lovable; Supabase (Postgres, auth, edge functions) for the backend; Lovable AI gateway for model calls. Lovable syncs from `main`, then someone presses **Publish** in Lovable to go live.
+
+### Funnel, last 30 days (from /admin on 2026-12-06)
+
+| Step | Visitors |
+|---|---|
+| Page views | 669 (1,520 views) |
+| Submitted an idea | 39 |
+| Saw a verdict | 43 |
+| Copied a share link | 8 |
+| Gave an email / signed in | 0 |
+| Requested the full report | 0 |
+| Came back after 7 days | 5 |
+| Waitlist sign-ups (all time) | 3 |
+
+Idea submissions include our own outreach runs, so real organic usage is lower than 39. The visible break was the sign-in wall before the full report (0 of 43 got through), which was removed on 2026-12-06.
+
+---
+
+## 2. Product timeline
+
+| When | What happened |
+|---|---|
+| Dec 2025 – Jan 2026 | First MVP UI: purple-glow look, VEX branding, onboarding saved to the database, idea validation engine, execution roadmap generator, AI Boardroom chat. |
+| Feb – Mar 2026 | Dashboard editing, saved boardroom history, skill level + build plan + launch plan, privacy policy, terms, cookie consent, JWT auth on edge functions, security fixes. All prices set to free. |
+| Oct 2026 | Dark mode, new pages, secret scanning and CI security checks (Gitleaks, Trivy, CodeQL), paid plans locked behind "Coming soon". |
+| 15 Nov 2026 | **Verdict-first beta:** free run with evidence (real competitor links), sharing, full report, anonymous funnel events, waitlist page with admin stats. |
+| 16–20 Nov | Backend deployed; rotating sample reports on /sample; verdict scores derived from the four sub-scores and spread across the full scale; PROCEED from 6.5. Briefly invite-only. |
+| 24–25 Nov | Run limits split (anon vs signed-in vs admin), tighter insert policies on analytics, fairer and more encouraging verdict wording. |
+| 30 Nov | **Opened Vex to everyone:** free runs without an invite. |
+| 1–2 Dec | Verdict stream sends errors before refund/close; Google sign-in hardening; report return path fixed. |
+| 2 Dec | **Search engines and AI assistants:** static crawlable content in `index.html`, JSON-LD (WebApplication, Organization, FAQ), `robots.txt` naming AI crawlers, `sitemap.xml`, `llms.txt`, per-route titles/canonicals (`RouteMeta`). |
+| 5 Dec | Google Search Console verification tag. |
+| 6 Dec | **Full report without signing in:** `full-report` accepts the anonymous claim token; reports are saved on the device; sign-in moved to an optional "Save this report" step. Limits: 3 a day per visitor, 10 per IP. |
+
+Open product issue: Google sign-in can show a blank 403 on Lovable's sign-in page for some connections (see `roadmap.md`).
+
+---
+
+## 3. Growth and marketing system
+
+Marketing runs from a separate local workspace (not in this repo) with a playbook, a growth-rules file, a leads sheet, a content log and weekly reports. Scheduled Claude routines draft the work; **nothing is posted or sent without the owner's approval.**
+
+### Daily and weekly routines
+
+| Routine | When | What it does |
+|---|---|---|
+| Daily content | 12 PM | Makes one post for the day (see the rotation below), renders it with the Remotion `video-studio`, and posts after approval. |
+| Daily outreach | 4 PM | Replies to comments, finds 20–30 founders who posted an idea in public, runs their idea through Vex, drafts helpful replies/emails, writes a report. Sends only on "send it". |
+| Nightly report | 10 PM | End-of-day summary. |
+| Weekly growth report | Mon 10 AM | Read-only funnel report: posts, engagement, clicks, leads, replies, sign-ups, the biggest bottleneck, and at most one new experiment. |
+
+### Content: from ads to audience (changed 2026-12-05)
+
+The first three weeks were mostly product/ad videos ("[famous app] for X? Watch this first") and got almost no clicks. From 5 Dec the daily post rotates audience-building formats:
+
+| Day | Format |
+|---|---|
+| Mon, Fri | **EDU**: educational carousel (e.g. "Test your startup idea in 48 hours") |
+| Tue, Thu | **MEME**: original founder memes (no copyrighted templates, no real faces) |
+| Wed | **REACT**: a real Vex run on a startup idea in the news, source credited, targets the idea not the people |
+| Sat | MEME or REACT |
+| Sun | **PROD**: one product/verdict video |
+
+Memes and reactions carry no call to action. Formats are judged on follows, shares, saves and profile visits.
+
+### Channels
+
+- **Instagram** (@vex74765): reels and image posts.
+- **Threads** (@vex74765): daily text/image posts and replies to founders.
+- **X** (@Vexdotai) and **Bluesky** (vex-ai.bsky.social): mirrored posts.
+- **TikTok**: paused/hand-posted after videos got 0 views.
+- **Indie Hackers**: helpful comments on founders' posts (best reply rate, ~32%).
+- **Reddit**: by hand only, max 2 a day, no links (account was locked once for automation-like activity).
+- **Email**: follow-ups to founders whose idea we ran (2 follow-ups max, each adding something new).
+- **Hacker News**: stopped (new account's comments were auto-killed).
+
+### Rules we follow
+
+- Lead with what's promising and the one change that makes an idea stronger. Never "your idea got killed".
+- Real numbers and real Vex runs only; no invented stats or urgency.
+- Every own post needs approval; outreach is sent only on "send it".
+- Links carry UTM tags (`utm_source`, `utm_medium`, `utm_content=date-id`).
+- One experiment at a time, decided on clicks/visits/sign-ups, not likes.
+
+---
+
+## 4. Results so far (as of 2026-12-06)
+
+- ~250 founders contacted through outreach; ~45 replied (Indie Hackers converts best; cold email got 0 replies).
+- Instagram, week of 23–29 Nov: 206 views, 155 accounts reached, 1 profile visit, 0 website taps. Reels that named a famous incumbent app got the most plays.
+- Site: see the funnel table in section 1. Nobody had used the full report or signed up before the sign-in wall was removed.
+
+---
+
+## 5. Key decisions and why
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-11-26 | Keep every outreach channel; add own posts on lead sites | Reach founders where they already post ideas. |
+| 2026-11-28 | Share public `/r/` report links instead of private `/idea/` links | Founders couldn't open private links. |
+| 2026-11-29 | Add the growth system (categories, UTM, intent tiers, weekly report) | Measure traffic → sign-ups → analyses, not vanity metrics. |
+| 2026-11-29 | Skip source attribution in the app for now | Too little traffic to justify it; revisit at ~50+ visits/week or a paid plan. |
+| 2026-11-30 | Open Vex to everyone (no invite) | Invite-only blocked usage. |
+| 2026-12-02 | Make Vex readable by search engines and AI assistants | Organic discovery without paid ads. |
+| 2026-12-05 | Switch content to memes / EDU / reactions; product only on Sunday | Ad-style posts got ~0 clicks in three weeks. |
+| 2026-12-05 | Post through Claude in Chrome, not vidIQ | vidIQ ran out of credits; Chrome works for free. |
+| 2026-12-06 | Focus on usage, not payment; remove the sign-in wall before the full report | 0 of 43 verdict viewers signed in; we need people using Vex first. |
+
+---
+
+## 6. Lessons learned
+
+- **Measure the funnel before adding traffic.** More visitors wouldn't have helped while every one of them hit the sign-in wall.
+- **Running ideas for people isn't the same as people using Vex.** Outreach reports got replies but no users; inviting founders to run their own idea is the next test.
+- **Lovable AI credits run out monthly.** When they do, runs fail with "connection dropped" and new pushes don't build. Check the Lovable billing page first.
+- **Platform limits:** Indie Hackers caps comments (40/hour, 60/day) and filters links; Threads replies max 500 characters; Reddit locks accounts that post in bursts; new HN accounts get auto-killed.
+- **Instagram Trial Reels** are rejected for our app connection (Meta code 10); regular reels work.
+
+---
+
+## 7. Next steps
+
+1. Publish the no-signup full report in Lovable and test it live.
+2. Change outreach to invite founders to run their own idea (tracked link) instead of sending them a report.
+3. Keep the daily audience-building content rotation and judge it on profile visits and site visits.
+4. Submit the sitemap in Google Search Console and Bing Webmaster Tools.
+5. Fix the Google sign-in 403 for affected connections.
+6. Revisit payment ($9 full report) once people are using the full report.
+
+---
+
+## How to keep this up to date
+
+When something ships or a decision is made:
+
+1. Add a row to **Product timeline** (section 2) or **Key decisions** (section 5), with the date.
+2. Refresh the funnel numbers in section 1 from `/admin` (30-day view) when they change meaningfully.
+3. Add anything surprising to **Lessons learned** and adjust **Next steps**.
+4. Change the "Last updated" date at the top.
+
+Don't put private details here: this repo is public. No emails, lead names, account IDs, keys or tokens.

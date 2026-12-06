@@ -10,13 +10,22 @@ evidence-backed verdict: PROCEED, PIVOT or KILL. Live at https://vex-ai.lovable.
   each with its source link. Every result shows a confidence level.
 - **Five advisors:** CEO, Execution Officer, Risk Analyst, Psychologist (detects founder bias)
   and Industry Expert.
-- **Full report (free during beta):** the boardroom debate and the board's decision, a
+- **Full report (free during beta, no signup):** the boardroom debate and the board's decision, a
   Foundations → MVP → Launch → Iterate roadmap with Speed / Cost / Learning / Scale focus, a
   build plan with a First Weekend Plan, and a launch plan.
 - **Idea tracker:** saved ideas, an assumptions checklist and optional weekly check-ins.
 - **Sharing:** opt-in verdict cards and public summary links. Ideas are private by default.
 
 Vex gives structured opinions, not guarantees.
+
+## Documentation
+
+- **[docs/PROCESS.md](docs/PROCESS.md): build and growth log.** Everything we've done on Vex:
+  product timeline, marketing system, funnel numbers, key decisions, lessons learned and next
+  steps. Update it whenever something ships or changes.
+- [docs/BETA_SETUP.md](docs/BETA_SETUP.md): migration, secrets, admin role, sample report and
+  daily job.
+- [roadmap.md](roadmap.md): open product and security tasks.
 
 ## Setup
 
