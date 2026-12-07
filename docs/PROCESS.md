@@ -119,6 +119,7 @@ Memes and reactions carry no call to action. Formats are judged on follows, shar
 | 2026-12-05 | Switch content to memes / EDU / reactions; product only on Sunday | Ad-style posts got ~0 clicks in three weeks. |
 | 2026-12-05 | Post through Claude in Chrome, not vidIQ | vidIQ ran out of credits; Chrome works for free. |
 | 2026-12-06 | Focus on usage, not payment; remove the sign-in wall before the full report | 0 of 43 verdict viewers signed in; we need people using Vex first. |
+| 2026-12-07 | **Business bet:** programs (incubators, accelerators, universities) are the likeliest payers; individual founders get the free product. Long-term vision added: builder workspace, then builders ↔ investors (section 6a) | Vex on Vex said PIVOT 5.1: a $9 one-off report won't sustain; recurring workflow or program licensing would. |
 | 2026-12-07 | **Change plans:** launch week on launch sites/directories (8–12 Dec), Product Hunt on 16 Dec, invite founders to run their own idea, reach university clubs and accelerators, cut posting to 2–3 a week on Threads and Instagram | 13 days of daily posts on new accounts brought ~0 engagement or visits; we had never actually launched. Target: 30+ real people running their own idea by 21 Dec, or rethink who Vex is for. |
 
 ---
@@ -133,6 +134,32 @@ Memes and reactions carry no call to action. Formats are judged on follows, shar
 
 ---
 
+## 6a. Business direction and the bigger vision (2026-12-07)
+
+**Honest read:** we can likely get users with a free "test your idea in a minute" tool, but individual first-time founders are unlikely to pay much for a one-off report. ChatGPT/Claude do a basic version for free, competitors exist (IdeaValidator with a free tier and $14.99/mo, IdeaProof with credits or €24.99/mo), and people only validate a few ideas a year.
+
+**Vex on Vex** (live run, 2026-12-07): **PIVOT, 5.1/10, high confidence.** Problem clarity 7, demand 5.5, differentiation 4.5. What would change the board's mind: become an **ongoing workflow tool** or license to **incubators/enterprises**, with recurring revenue. The Psychologist voted KILL ("founders want validation, not truth"), which is why Vex's tone coaches instead of judging.
+
+**The vision:** Vex grows from a verdict into everything a builder needs to start a business, cheaply, and eventually connects promising builders with investors. We build it in stages, and each stage has to earn the next:
+
+| Stage | What | Who pays | Move on when |
+|---|---|---|---|
+| 1. Front door (now) | Free verdict + free full report | Nobody (marketing) | Real people run their own idea, and some come back with a second idea |
+| 2. Programs | A cohort view for incubators, accelerators and university programs: screen and compare many ideas with sources | Programs, per cohort or per seat | 2+ programs say they'd pilot it |
+| 3. Builder workspace | After the verdict: smoke-test landing page, customer interview scripts and tracker, assumptions checklist (exists), weekly check-ins (exists), build and launch plans (exist) | Builders, cheap monthly plan | Builders use it weekly for a month |
+| 4. Builders ↔ investors | Builders with real progress (tested assumptions, interviews, traction) get introduced to angels, syndicates and programs; Vex's evidence becomes the trust signal | Investors/programs for vetted deal flow; builders cheap or free | Enough builders with real traction that investors want the list |
+
+Notes for stage 4: start with programs and small angel groups, not a public marketplace (two-sided marketplaces need both sides at once). **In many countries, taking a success fee for connecting investors with companies needs a broker licence;** use flat listing or subscription fees and get legal advice before launching it.
+
+**What decides stage 1 → 2 (checkpoint 2026-12-21):**
+1. Did 30+ real people run their own idea?
+2. Did any come back for a second idea (`return_visit_7d`, repeat runs)?
+3. Did any program reply with interest?
+
+Some users + no repeat use + programs interested → build stage 2 next. Repeat use without program interest → build stage 3 first. Neither → rethink who Vex is for.
+
+---
+
 ## 7. Next steps (plan from 2026-12-07)
 
 1. **Launch week, 8–12 Dec:** Uneed, Peerlist, Microlaunch, Fazier, TinyLaunch, FutureTools, BetaList, AlternativeTo, Indie Hackers product page. Each with its own tracked link.
@@ -140,8 +167,9 @@ Memes and reactions carry no call to action. Formats are judged on follows, shar
 3. **Invite, don't deliver:** outreach invites founders to run their own idea (tracked link) instead of sending them a report.
 4. **Groups of founders:** email 10–20 university entrepreneurship clubs, startup societies and small accelerators; offer Vex free to members or a live idea-roast session.
 5. **Less posting:** 2–3 posts a week on Threads and Instagram only; TikTok, X and Bluesky paused.
-6. **Checkpoint 21 Dec:** 30+ real people have run their own idea. If not, rethink who Vex is for before more marketing.
-7. Still open: submit the sitemap in Google Search Console and Bing; fix the Google sign-in 403; source attribution for homepage runs.
+6. **Checkpoint 21 Dec:** the three questions in section 6a decide what to build next (programs, builder workspace, or rethink).
+7. **Program emails are the main business test:** they ask whether a program would pilot Vex for its cohort, not only whether members can use it free.
+8. Still open: submit the sitemap in Google Search Console and Bing; fix the Google sign-in 403; source attribution for homepage runs.
 
 ---
 
