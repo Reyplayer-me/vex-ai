@@ -8,10 +8,10 @@ Last updated: 2026-12-07
 
 ## 1. Where Vex stands today
 
-- **Product:** a founder types a startup idea. Five AI advisors (CEO, Execution Officer, Risk Analyst, Psychologist, Industry Expert) search the web for real competitors, score the idea on four sub-scores and give a verdict: **PROCEED, PIVOT or KILL**. Live at https://vex-ai.lovable.app
+- **Product:** a founder types a startup idea. Five AI advisors (CEO, Execution Officer, Risk Analyst, Psychologist, Industry Expert) search the web for real competitors, score the idea on four sub-scores and give a verdict: **PROCEED, PIVOT or KILL**. Live at https://vexai.win (also https://vex-ai.lovable.app)
 - **Access:** open to everyone. The free verdict needs no signup (3 runs a day per visitor, 10 when signed in). From 2026-12-06 the full report also opens with no signup; signing in is only offered afterwards, to save the report.
 - **Pricing:** free during beta. A $9 full report is planned. **Current focus is usage, not payment.**
-- **Stack:** Vite + React + Tailwind/shadcn front end on Lovable; Supabase (Postgres, auth, edge functions) for the backend; Lovable AI gateway for model calls. Lovable syncs from `main`, then someone presses **Publish** in Lovable to go live.
+- **Stack:** Vite + React + Tailwind/shadcn front end on Lovable; Supabase (Postgres, auth, edge functions) for the backend; Lovable AI gateway for model calls. Live at **https://vexai.win** (Cloudflare Pages, auto-deploys every push to `main`). Lovable also syncs from `main`; its copy (`vex-ai.lovable.app`) and the backend functions update from Lovable, where **Publish** still applies.
 
 ### Funnel, last 30 days (from /admin on 2026-12-06)
 
@@ -45,6 +45,7 @@ Idea submissions include our own outreach runs, so real organic usage is lower t
 | 2 Dec | **Search engines and AI assistants:** static crawlable content in `index.html`, JSON-LD (WebApplication, Organization, FAQ), `robots.txt` naming AI crawlers, `sitemap.xml`, `llms.txt`, per-route titles/canonicals (`RouteMeta`). |
 | 5 Dec | Google Search Console verification tag. |
 | 6 Dec | **Full report without signing in** (published and tested live on 7 Dec: a signed-out visitor got the full report in 13 s; a wrong token is refused): `full-report` accepts the anonymous claim token; reports are saved on the device; sign-in moved to an optional "Save this report" step. Limits: 3 a day per visitor, 10 per IP. |
+| 7 Dec | **Own domain: https://vexai.win.** Bought at Cloudflare; the front end is hosted free on Cloudflare Pages and deploys automatically from `main` (no Publish button needed there). Canonical, sitemap, robots, `llms.txt` and share links point to it; the waitlist backend accepts it. `vex-ai.lovable.app` still works. |
 
 Open product issue: Google sign-in can show a blank 403 on Lovable's sign-in page for some connections (see `roadmap.md`).
 
