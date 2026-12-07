@@ -1,6 +1,7 @@
 // Waitlist backend: signup, optional follow-up note, anonymous events.
 // Deploy with: supabase functions deploy waitlist --no-verify-jwt
-// Secrets: WAITLIST_IP_SALT (any long random string), WAITLIST_ALLOWED_ORIGIN (e.g. https://vex-ai.lovable.app)
+// Secrets: WAITLIST_IP_SALT (any long random string), WAITLIST_ALLOWED_ORIGIN (comma-separated, e.g. https://vex-ai.lovable.app;
+// https://vexai.win and https://www.vexai.win are always allowed)
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -9,7 +10,19 @@ const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPAB
 });
 
 const IP_SALT = Deno.env.get('WAITLIST_IP_SALT') ?? '';
-const ALLOWED_ORIGIN = Deno.env.get('WAITLIST_ALLOWED_ORIGIN') ?? '*';
+const ALLOWED_SETTING = Deno.env.get('WAITLIST_ALLOWED_ORIGIN') ?? '*';
+const ALLOWED_ORIGINS = new Set([
+  ...ALLOWED_SETTING.split(',').map((o) => o.trim()).filter(Boolean),
+  'https://vexai.win',
+  'https://www.vexai.win',
+]);
+
+/** Echo the request's origin when it's allowed (or any origin when the setting is '*'). */
+function allowOrigin(req: Request) {
+  if (ALLOWED_ORIGINS.has('*')) return '*';
+  const origin = req.headers.get('Origin') ?? '';
+  return ALLOWED_ORIGINS.has(origin) ? origin : [...ALLOWED_ORIGINS][0];
+}
 const SIGNUPS_PER_HOUR = 5;
 const EMAIL_RE = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
 const EVENTS = new Set([
@@ -21,7 +34,6 @@ const EVENTS = new Set([
 ]);
 
 const cors = {
-  'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type',
   Vary: 'Origin',
@@ -108,7 +120,7 @@ async function event(body: Record<string, unknown>) {
   return json(200, { ok: true });
 }
 
-Deno.serve(async (req) => {
+async function handle(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
   if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' });
 
@@ -134,4 +146,10 @@ Deno.serve(async (req) => {
     console.error(`waitlist ${String(body.action)} failed`, err);
     return json(500, { error: 'server_error' });
   }
+}
+
+Deno.serve(async (req) => {
+  const res = await handle(req);
+  res.headers.set('Access-Control-Allow-Origin', allowOrigin(req));
+  return res;
 });
