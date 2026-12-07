@@ -46,7 +46,7 @@ Idea submissions include our own outreach runs, so real organic usage is lower t
 | 5 Dec | Google Search Console verification tag. |
 | 6 Dec | **Full report without signing in** (published and tested live on 7 Dec: a signed-out visitor got the full report in 13 s; a wrong token is refused): `full-report` accepts the anonymous claim token; reports are saved on the device; sign-in moved to an optional "Save this report" step. Limits: 3 a day per visitor, 10 per IP. |
 | 7 Dec | **Own domain: https://vexai.win.** Bought at Cloudflare; the front end is hosted free on Cloudflare Pages and deploys automatically from `main` (no Publish button needed there). Canonical, sitemap, robots, `llms.txt` and share links point to it; the waitlist backend accepts it. `vex-ai.lovable.app` still works. |
-| 7 Dec | **Launch listings:** Product Hunt launch scheduled for Wed 16 Dec (free); Indie Hackers product page live. Uneed and BetaList only offer paid listings; Peerlist, Microlaunch, Fazier, TinyLaunch and AlternativeTo need the founder's own account first. |
+| 7 Dec | **Launch listings:** Product Hunt launch scheduled for Wed 16 Dec (free); Indie Hackers product page live; submitted to FutureTools (reviewed by hand). Uneed and BetaList only offer paid listings; Peerlist, Microlaunch, Fazier, TinyLaunch and AlternativeTo need the founder's own account first. |
 
 Open product issue: Google sign-in can show a blank 403 on Lovable's sign-in page for some connections (see `roadmap.md`).
 
