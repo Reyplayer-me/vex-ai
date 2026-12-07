@@ -2,7 +2,7 @@
 
 One place for everything we've done on Vex: what was built, how we market it, what the numbers say, and what we decided and why. **Add to it whenever something ships or changes** (see [How to keep this up to date](#how-to-keep-this-up-to-date)).
 
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 
 ---
 
@@ -44,7 +44,7 @@ Idea submissions include our own outreach runs, so real organic usage is lower t
 | 1–2 Dec | Verdict stream sends errors before refund/close; Google sign-in hardening; report return path fixed. |
 | 2 Dec | **Search engines and AI assistants:** static crawlable content in `index.html`, JSON-LD (WebApplication, Organization, FAQ), `robots.txt` naming AI crawlers, `sitemap.xml`, `llms.txt`, per-route titles/canonicals (`RouteMeta`). |
 | 5 Dec | Google Search Console verification tag. |
-| 6 Dec | **Full report without signing in:** `full-report` accepts the anonymous claim token; reports are saved on the device; sign-in moved to an optional "Save this report" step. Limits: 3 a day per visitor, 10 per IP. |
+| 6 Dec | **Full report without signing in** (published and tested live on 7 Dec: a signed-out visitor got the full report in 13 s; a wrong token is refused): `full-report` accepts the anonymous claim token; reports are saved on the device; sign-in moved to an optional "Save this report" step. Limits: 3 a day per visitor, 10 per IP. |
 
 Open product issue: Google sign-in can show a blank 403 on Lovable's sign-in page for some connections (see `roadmap.md`).
 
@@ -119,6 +119,7 @@ Memes and reactions carry no call to action. Formats are judged on follows, shar
 | 2026-12-05 | Switch content to memes / EDU / reactions; product only on Sunday | Ad-style posts got ~0 clicks in three weeks. |
 | 2026-12-05 | Post through Claude in Chrome, not vidIQ | vidIQ ran out of credits; Chrome works for free. |
 | 2026-12-06 | Focus on usage, not payment; remove the sign-in wall before the full report | 0 of 43 verdict viewers signed in; we need people using Vex first. |
+| 2026-12-07 | **Change plans:** launch week on launch sites/directories (8–12 Dec), Product Hunt on 16 Dec, invite founders to run their own idea, reach university clubs and accelerators, cut posting to 2–3 a week on Threads and Instagram | 13 days of daily posts on new accounts brought ~0 engagement or visits; we had never actually launched. Target: 30+ real people running their own idea by 21 Dec, or rethink who Vex is for. |
 
 ---
 
@@ -132,14 +133,15 @@ Memes and reactions carry no call to action. Formats are judged on follows, shar
 
 ---
 
-## 7. Next steps
+## 7. Next steps (plan from 2026-12-07)
 
-1. Publish the no-signup full report in Lovable and test it live.
-2. Change outreach to invite founders to run their own idea (tracked link) instead of sending them a report.
-3. Keep the daily audience-building content rotation and judge it on profile visits and site visits.
-4. Submit the sitemap in Google Search Console and Bing Webmaster Tools.
-5. Fix the Google sign-in 403 for affected connections.
-6. Revisit payment ($9 full report) once people are using the full report.
+1. **Launch week, 8–12 Dec:** Uneed, Peerlist, Microlaunch, Fazier, TinyLaunch, FutureTools, BetaList, AlternativeTo, Indie Hackers product page. Each with its own tracked link.
+2. **Product Hunt, Tue 16 Dec.**
+3. **Invite, don't deliver:** outreach invites founders to run their own idea (tracked link) instead of sending them a report.
+4. **Groups of founders:** email 10–20 university entrepreneurship clubs, startup societies and small accelerators; offer Vex free to members or a live idea-roast session.
+5. **Less posting:** 2–3 posts a week on Threads and Instagram only; TikTok, X and Bluesky paused.
+6. **Checkpoint 21 Dec:** 30+ real people have run their own idea. If not, rethink who Vex is for before more marketing.
+7. Still open: submit the sitemap in Google Search Console and Bing; fix the Google sign-in 403; source attribution for homepage runs.
 
 ---
 
