@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 
-const SITE = "https://vex-ai.lovable.app";
+const SITE = "https://vexai.win";
 const DEFAULT_DESC =
   "Tell us your startup idea. Five AI advisors check real competitors and tell you whether to build it or kill it. Free, no signup.";
 

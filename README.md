@@ -1,7 +1,7 @@
 # Vex: the AI board that tells you whether to build your idea or kill it
 
 Vex is an AI startup validator for first-time founders. Type an idea and get an honest,
-evidence-backed verdict: PROCEED, PIVOT or KILL. Live at https://vex-ai.lovable.app
+evidence-backed verdict: PROCEED, PIVOT or KILL. Live at https://vexai.win (also https://vex-ai.lovable.app)
 
 ## What Vex does
 

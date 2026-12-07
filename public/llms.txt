@@ -1,6 +1,6 @@
 # Vex
 
-> Vex is a free AI startup idea validator. You describe a startup or app idea in a sentence or two, and a board of five AI advisors searches the web for real competitors, scores the idea, and gives a verdict: PROCEED (build it), PIVOT (change it) or KILL (don't build it). No signup needed. Website: https://vex-ai.lovable.app
+> Vex is a free AI startup idea validator. You describe a startup or app idea in a sentence or two, and a board of five AI advisors searches the web for real competitors, scores the idea, and gives a verdict: PROCEED (build it), PIVOT (change it) or KILL (don't build it). No signup needed. Website: https://vexai.win
 
 Vex is for first-time founders, indie hackers and builders who want an honest second opinion before spending months on an idea. It is not for people who only want to hear that their idea is great.
 
@@ -34,10 +34,10 @@ Ideas are private by default. A result is only public if its owner presses Share
 
 ## Links
 
-- [Test a startup idea free](https://vex-ai.lovable.app/): the main page and idea form
-- [Sample report](https://vex-ai.lovable.app/sample): an example of a full Vex report
-- [Privacy policy](https://vex-ai.lovable.app/privacy)
-- [Terms of service](https://vex-ai.lovable.app/terms)
+- [Test a startup idea free](https://vexai.win/): the main page and idea form
+- [Sample report](https://vexai.win/sample): an example of a full Vex report
+- [Privacy policy](https://vexai.win/privacy)
+- [Terms of service](https://vexai.win/terms)
 
 ## Notes
 

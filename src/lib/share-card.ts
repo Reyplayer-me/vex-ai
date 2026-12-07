@@ -6,7 +6,7 @@ export const VERDICT_COLORS: Record<Verdict, string> = {
   KILL: "#FF5C64",
 };
 
-const SITE = "vex-ai.lovable.app";
+const SITE = "vexai.win";
 
 export const shortenIdea = (idea: string, max = 80) => {
   const flat = idea.replace(/\s+/g, " ").trim();

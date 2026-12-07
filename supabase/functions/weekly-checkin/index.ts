@@ -5,7 +5,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { corsHeaders, fail, json, serviceClient } from "../_shared/vex.ts";
 
-const SITE_URL = Deno.env.get("SITE_URL") ?? "https://vex-ai.lovable.app";
+const SITE_URL = Deno.env.get("SITE_URL") ?? "https://vexai.win";
 
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);

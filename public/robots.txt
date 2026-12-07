@@ -30,4 +30,4 @@ Disallow: /ideas
 Disallow: /idea/
 Disallow: /auth
 
-Sitemap: https://vex-ai.lovable.app/sitemap.xml
+Sitemap: https://vexai.win/sitemap.xml
