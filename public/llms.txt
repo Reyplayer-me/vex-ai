@@ -26,7 +26,7 @@ Vex first searches the web for products that already do what the idea describes,
 
 ## Pricing
 
-Free during beta: 3 ideas a day without an account, more with a free account. After beta, full reports are planned at $9 each; the quick verdict stays free.
+Free during beta: 3 ideas a day without an account, including the full report (no signup). A free account allows more ideas and keeps them in one place. After beta, full reports are planned at $9 each; the quick verdict stays free.
 
 ## Privacy
 
@@ -36,6 +36,8 @@ Ideas are private by default. A result is only public if its owner presses Share
 
 - [Test a startup idea free](https://vexai.win/): the main page and idea form
 - [Sample report](https://vexai.win/sample): an example of a full Vex report
+- [How to validate a startup idea before you build it](https://vexai.win/guides/how-to-validate-a-startup-idea/): a 7-step validation process
+- [Startup idea checklist](https://vexai.win/guides/startup-idea-checklist/): 12 questions to answer before you build
 - [Privacy policy](https://vexai.win/privacy)
 - [Terms of service](https://vexai.win/terms)
 

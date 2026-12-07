@@ -12,6 +12,9 @@ const Footer = () => {
           <p className="mt-2 text-sm text-muted-foreground">The AI board that tells you whether to build your idea or kill it.</p>
         </div>
         <nav className="flex flex-wrap justify-center gap-x-2 gap-y-1" aria-label="Footer">
+          <a href="/guides/" className="inline-flex min-h-[44px] items-center px-3 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+            Guides
+          </a>
           <Link to="/privacy" className="inline-flex min-h-[44px] items-center px-3 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
             Privacy
           </Link>
