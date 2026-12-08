@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import vexWordmark from "@/assets/vex-wordmark.png";
 
+import { openCookieSettings } from "@/components/CookieConsent";
 import { CONTACT_HREF, CONTACT_LABEL } from "@/lib/contact";
 
 const Footer = () => {
@@ -21,6 +22,12 @@ const Footer = () => {
           <Link to="/terms" className="inline-flex min-h-[44px] items-center px-3 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
             Terms
           </Link>
+          <Link to="/cookies" className="inline-flex min-h-[44px] items-center px-3 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+            Cookies
+          </Link>
+          <button type="button" onClick={openCookieSettings} className="inline-flex min-h-[44px] items-center px-3 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+            Cookie settings
+          </button>
           <a href={CONTACT_HREF} title={CONTACT_LABEL} className="inline-flex min-h-[44px] items-center px-3 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
             Contact
           </a>

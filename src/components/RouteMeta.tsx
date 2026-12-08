@@ -18,6 +18,7 @@ function metaFor(path: string): Meta {
     };
   if (path === "/privacy") return { title: "Privacy policy | Vex", index: true };
   if (path === "/terms") return { title: "Terms of service | Vex", index: true };
+  if (path === "/cookies") return { title: "Cookie policy | Vex", index: true };
   if (path === "/waitlist" || path.startsWith("/r/")) return { index: true };
   if (path === "/ideas") return { title: "My ideas | Vex", index: false };
   if (path === "/auth" || path.startsWith("/auth/")) return { title: "Sign in | Vex", index: false };

@@ -2,6 +2,11 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Cookie } from "lucide-react";
 
+const OPEN_EVENT = "vex-open-cookie-settings";
+
+/** Shows the cookie banner again so visitors can change their choice. */
+export const openCookieSettings = () => window.dispatchEvent(new Event(OPEN_EVENT));
+
 const CookieConsent = () => {
   const [visible, setVisible] = useState(false);
 
@@ -11,6 +16,12 @@ const CookieConsent = () => {
       const timer = setTimeout(() => setVisible(true), 1500);
       return () => clearTimeout(timer);
     }
+  }, []);
+
+  useEffect(() => {
+    const open = () => setVisible(true);
+    window.addEventListener(OPEN_EVENT, open);
+    return () => window.removeEventListener(OPEN_EVENT, open);
   }, []);
 
   const accept = () => {
@@ -31,8 +42,8 @@ const CookieConsent = () => {
         <div className="flex items-start gap-3 mb-4">
           <Cookie className="h-5 w-5 text-purple shrink-0 mt-0.5" />
           <p className="text-sm text-muted-foreground">
-            We use your browser's storage to keep you signed in, remember your results and count visits anonymously. See our{" "}
-            <a href="/privacy" className="text-purple hover:underline">Privacy Policy</a>.
+            We use your browser's storage to keep you signed in, remember your results and count visits anonymously. No ads or tracking. See our{" "}
+            <a href="/cookies" className="text-purple hover:underline">Cookie Policy</a>.
           </p>
         </div>
         <div className="flex gap-2 justify-end">

@@ -1,8 +1,10 @@
+import { Link } from "react-router-dom";
 import { LegalPage } from "@/components/landing/LegalPage";
+import { CONTACT_HREF, CONTACT_LABEL } from "@/lib/contact";
 
 const TermsOfService = () => (
-  <LegalPage title="Terms of Service" updated="15 November 2026">
-    <p>By using Vex you agree to these terms. If you don't agree, please don't use it.</p>
+  <LegalPage title="Terms of Service" updated="8 December 2026">
+    <p>These terms apply to Vex at vexai.win. By using Vex you agree to them and to our <Link to="/privacy">Privacy Policy</Link>. If you don't agree, please don't use it. You must be at least 16 to use Vex.</p>
 
     <h2>What Vex is</h2>
     <p>Vex uses AI and web search to give structured opinions on startup ideas: a verdict, scores, risks, competitors and plans. It is in beta and may change, break or be unavailable.</p>
@@ -12,6 +14,9 @@ const TermsOfService = () => (
 
     <h2>Your content</h2>
     <p>You keep ownership of the ideas you submit. You give us permission to store and process them to run the service, including sending them to our AI and search providers. Don't submit anything you are not allowed to share, or information you need to keep confidential from those providers.</p>
+
+    <h2>Our content</h2>
+    <p>The Vex name, logo, site and software belong to us. The reports Vex generates for you are yours to use however you like, including sharing them, but remember they are AI opinion (see above).</p>
 
     <h2>Fair use</h2>
     <ul>
@@ -25,13 +30,19 @@ const TermsOfService = () => (
     <p>Vex is free during beta. We plan to charge for full reports after beta and will tell you the price before you pay anything. We don't take payments today.</p>
 
     <h2>Accounts and deletion</h2>
-    <p>Keep your sign-in details secure. You can delete your account and data at any time from the My ideas page.</p>
+    <p>Keep your sign-in details secure and tell us if you think someone else is using your account. You can delete your account and data at any time from the My ideas page. We may suspend or close accounts that break these terms.</p>
+
+    <h2>Other services</h2>
+    <p>Vex relies on other providers, such as Google sign-in, AI and search providers and hosting. Their own terms apply to them, and we are not responsible for their availability or content, including websites linked in a report.</p>
 
     <h2>Liability</h2>
-    <p>Vex is provided "as is". To the extent the law allows, we are not liable for losses that come from relying on its output or from the service being unavailable.</p>
+    <p>Vex is provided "as is" and "as available", without warranties of any kind. To the extent the law allows, we are not liable for indirect or consequential losses, lost profits, or losses that come from relying on its output or from the service being unavailable, and our total liability is limited to the amount you paid us in the last 12 months (currently nothing). Nothing in these terms limits rights you have under consumer law that can't be excluded.</p>
 
     <h2>Changes</h2>
-    <p>We may update these terms. If a change is significant we will say so on the site. Continuing to use Vex after a change means you accept it.</p>
+    <p>We may update these terms. If a change is significant we will say so on the site. Continuing to use Vex after a change means you accept it. If any part of these terms can't be enforced, the rest still applies.</p>
+
+    <h2>Contact</h2>
+    <p>Questions about these terms: <a href={CONTACT_HREF}>{CONTACT_LABEL}</a>.</p>
   </LegalPage>
 );
 
