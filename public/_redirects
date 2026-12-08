@@ -1,0 +1,3 @@
+# Cloudflare Pages (vexai.win). Google sign-in goes through Lovable's OAuth broker,
+# which only exists on Lovable's hosting, so send that path there.
+/~oauth/* https://vex-ai.lovable.app/~oauth/:splat 302
