@@ -1,4 +1,4 @@
-import { lovable } from "@/integrations/lovable/index";
+import { supabase } from "@/integrations/supabase/client";
 
 const POST_AUTH_PATH_KEY = "vex-google-return-path";
 const AUTH_CALLBACK_PATH = "/auth/callback";
@@ -43,25 +43,30 @@ export function consumePostAuthPath(fallback = "/ideas") {
   return safePostAuthPath(path, fallback);
 }
 
-let inFlight: ReturnType<typeof lovable.auth.signInWithOAuth> | null = null;
+type GoogleSignInResult = { error: Error | null; redirected: boolean };
+
+let inFlight: Promise<GoogleSignInResult> | null = null;
 
 /**
- * Uses one public callback for every entry point. The popup flow stays on the
- * current page; a full-page Google redirect returns through /auth/callback.
+ * Google sign-in goes straight through Supabase with Vex's own Google client
+ * (Lovable's shared broker answered 403). The browser leaves for Google and
+ * comes back to /auth/callback on the same site, which finishes the session.
  */
-export function startGoogleSignIn(returnPath: string) {
+export function startGoogleSignIn(returnPath: string): Promise<GoogleSignInResult> {
   if (inFlight) return inFlight;
 
   rememberPostAuthPath(returnPath);
-  const attempt = lovable.auth.signInWithOAuth("google", {
-    redirect_uri: `${window.location.origin}${AUTH_CALLBACK_PATH}`,
-  });
+  const attempt: Promise<GoogleSignInResult> = supabase.auth
+    .signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}${AUTH_CALLBACK_PATH}` },
+    })
+    .then(({ error }) => ({ error: error ?? null, redirected: !error }));
   inFlight = attempt;
 
   void attempt
     .then((result) => {
-      // Only a full-page redirect needs the saved destination later.
-      if (result.error || !result.redirected) forgetPostAuthPath();
+      if (result.error) forgetPostAuthPath();
     })
     .catch(forgetPostAuthPath)
     .finally(() => {
