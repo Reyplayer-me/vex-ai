@@ -230,7 +230,7 @@ const Auth = () => {
             <p className="text-muted-foreground">
               {isLogin
                 ? "Sign in to see your saved ideas"
-                : "Save your ideas and unlock full reports, free during beta"}
+                : "Save your ideas and run more of them, free during beta"}
             </p>
           </div>
 
