@@ -40,6 +40,8 @@ Ideas are private by default. A result is only public if its owner presses Share
 - [Startup idea checklist](https://vexai.win/guides/startup-idea-checklist/): 12 questions to answer before you build
 - [Privacy policy](https://vexai.win/privacy)
 - [Terms of service](https://vexai.win/terms)
+- [Cookie policy](https://vexai.win/cookies)
+- Contact: support@vexai.win
 
 ## Notes
 

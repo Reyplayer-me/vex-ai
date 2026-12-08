@@ -1,4 +1,4 @@
-// Where Contact links go. The label is what visitors see; the link opens an email to the inbox.
-export const CONTACT_LABEL = "Email Vex support";
-export const CONTACT_EMAIL = "youarecoolest709@gmail.com";
+// Where Contact links go. support@vexai.win forwards to the founder's inbox via Cloudflare Email Routing.
+export const CONTACT_LABEL = "support@vexai.win";
+export const CONTACT_EMAIL = "support@vexai.win";
 export const CONTACT_HREF = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Vex support")}`;
