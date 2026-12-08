@@ -3,7 +3,7 @@
 ## Vex verdict-first improvement brief
 - [ ] Clean landing page, unify five advisors, mobile-first idea entry and honest beta pricing.
 - [ ] Keep valid email sign-in and make Google sign-in reliable across live, preview, and report unlock.
-- [ ] Google sign-in blank 403 at Lovable's sign-in service start page: Vex settings verified; the block comes from that service's security layer for some connections (waiting on Lovable or a different network to confirm).
+- [x] Google sign-in blank 403 at Lovable's sign-in service start page (fixed 8 Dec: own Google client, direct Supabase sign-in): Vex settings verified; the block comes from that service's security layer for some connections (waiting on Lovable or a different network to confirm).
 - [ ] Add evidence-backed anonymous validation with server limits, caching and friendly recovery.
 - [ ] Generate genuine sample report, downloadable cards and opt-in public summary sharing.
 - [ ] Unlock saved full reports, My ideas, assumptions, data deletion and optional weekly check-ins.
