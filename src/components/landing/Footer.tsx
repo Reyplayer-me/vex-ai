@@ -33,6 +33,11 @@ const Footer = () => {
           </a>
         </nav>
       </div>
+      <div className="mt-6 flex justify-center">
+        <a href="https://fazier.com/" target="_blank" rel="noopener">
+          <img src="https://fazier.com/api/v1//public/badges/launch_badges.svg?badge_type=launched&theme=dark" width={120} alt="Fazier badge" loading="lazy" />
+        </a>
+      </div>
       <p className="mt-6 text-center text-xs text-muted-foreground">© {new Date().getFullYear()} Vex. Structured opinions, not guarantees.</p>
     </footer>
   );
