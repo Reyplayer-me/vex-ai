@@ -39,6 +39,13 @@ const Footer = () => {
         </a>
       </div>
       <p className="mt-6 text-center text-xs text-muted-foreground">© {new Date().getFullYear()} Vex. Structured opinions, not guarantees.</p>
+      <p className="mt-2 text-center text-xs text-muted-foreground">
+        Also by the maker of Vex:{" "}
+        <a href="https://assetscope.trade/" target="_blank" rel="noopener" className="underline underline-offset-4 hover:text-foreground">
+          AssetScope
+        </a>
+        , see the real risk in your stocks and crypto.
+      </p>
     </footer>
   );
 };
