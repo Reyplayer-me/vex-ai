@@ -13,6 +13,13 @@ import { track } from "@/lib/analytics";
 const MAX_IDEA = 1500;
 const MAX_AUDIENCE = 200;
 
+// One-click examples, so a visitor can see a real verdict without having an idea ready.
+const EXAMPLES = [
+  { label: "Meal plans for students", idea: "An app that plans cheap weekly meals for university students using this week's local supermarket deals, with a shopping list and 20-minute recipes.", audience: "university students on a budget" },
+  { label: "Repairs app for landlords", idea: "A simple app for small landlords where tenants report repairs with photos, the landlord assigns a tradesperson, and every job and cost is logged for tax time.", audience: "landlords with 1 to 10 rental units" },
+  { label: "Dog-walking marketplace", idea: "A marketplace app where dog owners book vetted local dog walkers by the hour, with GPS-tracked walks, photo updates and in-app payment.", audience: "busy dog owners in cities" },
+];
+
 export const IdeaForm = () => {
   const navigate = useNavigate();
   const [idea, setIdea] = useState("");
@@ -29,7 +36,17 @@ export const IdeaForm = () => {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = idea.trim();
+    await run(idea, audience);
+  };
+
+  const tryExample = async (ex: (typeof EXAMPLES)[number]) => {
+    setIdea(ex.idea);
+    setAudience(ex.audience);
+    await run(ex.idea, ex.audience);
+  };
+
+  const run = async (ideaText: string, audienceText: string) => {
+    const trimmed = ideaText.trim();
     if (trimmed.length < 15) {
       setError({ code: "invalid_input", message: "Give us a bit more: what you want to build and who it's for." });
       return;
@@ -38,9 +55,10 @@ export const IdeaForm = () => {
     setStage("screening");
     track("idea_submitted");
     try {
-      const run = await runQuickVerdict(trimmed, audience.trim(), setStage);
-      if (run.claimToken) saveLocalRun({ ...run, idea: trimmed, audience: audience.trim() });
-      navigate(`/idea/${run.id}`, { state: { run: { ...run, idea: trimmed, audience: audience.trim() } } });
+      const aud = audienceText.trim();
+      const result = await runQuickVerdict(trimmed, aud, setStage);
+      if (result.claimToken) saveLocalRun({ ...result, idea: trimmed, audience: aud });
+      navigate(`/idea/${result.id}`, { state: { run: { ...result, idea: trimmed, audience: aud } } });
     } catch (err) {
       const e = err instanceof VexApiError ? err : new VexApiError("internal", "Something went wrong on our side. Please try again.");
       setError({ code: e.code, message: e.message });
@@ -100,6 +118,21 @@ export const IdeaForm = () => {
         Test my idea (free, no signup)
         <ArrowRight aria-hidden />
       </Button>
+      <div className="text-center">
+        <p className="mb-2 text-xs text-muted-foreground">No idea handy? See the board judge one in about a minute:</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          {EXAMPLES.map((ex) => (
+            <button
+              key={ex.label}
+              type="button"
+              onClick={() => tryExample(ex)}
+              className="rounded-full border border-border bg-background/60 px-3 py-1.5 text-xs text-foreground transition-colors hover:border-cta hover:text-cta"
+            >
+              {ex.label}
+            </button>
+          ))}
+        </div>
+      </div>
       <p className="text-center text-xs text-muted-foreground">
         Private by default. Ideas are only shared if you choose to share them.
       </p>
