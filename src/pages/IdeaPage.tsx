@@ -7,13 +7,13 @@ import Footer from "@/components/landing/Footer";
 import { Button } from "@/components/ui/button";
 import { VerdictResult } from "@/components/verdict/VerdictResult";
 import { ShareVerdict } from "@/components/verdict/ShareVerdict";
-import { recallTechnical, SaveReport, UnlockReport } from "@/components/verdict/UnlockReport";
+import { recallStage, recallTechnical, SaveReport, UnlockReport } from "@/components/verdict/UnlockReport";
 import { FullReportView } from "@/components/verdict/FullReportView";
 import { AssumptionsChecklist } from "@/components/verdict/AssumptionsChecklist";
 import { supabase } from "@/integrations/supabase/client";
 import { claimIdeas, fetchIdea, loadLocalRuns, requestFullReport, saveLocalRun, VexApiError, type LocalRun } from "@/lib/vex-api";
 import { track } from "@/lib/analytics";
-import type { FullReport, QuickVerdict } from "@/types/verdict";
+import type { FounderStage, FullReport, QuickVerdict } from "@/types/verdict";
 
 interface View {
   id: string;
@@ -93,13 +93,13 @@ const IdeaPage = () => {
   }, [view]);
 
   const generate = useCallback(
-    async (technical: boolean) => {
+    async (technical: boolean, stage: FounderStage) => {
       setGenerating(true);
       setReportError(null);
       track("full_report_requested");
       try {
         const token = view?.claimToken ?? null;
-        const { report, reused } = await requestFullReport(id, technical, token);
+        const { report, reused } = await requestFullReport(id, technical, stage, token);
         setView((v) => (v ? { ...v, report } : v));
         if (token) {
           // No account: keep the report with the run on this device so it reopens.
@@ -120,11 +120,11 @@ const IdeaPage = () => {
   // Coming back from the email link or Google: start the report straight away.
   useEffect(() => {
     if (autoRef.current || !user || !view || view.report || view.claimToken || !params.get("unlock")) return;
-    const technical = recallTechnical(id);
     autoRef.current = true;
     params.delete("unlock");
     setParams(params, { replace: true });
-    if (technical !== null) generate(technical);
+    const stage = recallStage(id) ?? "idea";
+    generate(stage !== "live" && recallTechnical(id) === true, stage);
   }, [user, view, params, setParams, id, generate]);
 
   return (

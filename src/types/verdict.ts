@@ -40,6 +40,8 @@ export type Verdict = QuickVerdict["verdict"];
 
 export type Stance = Verdict;
 export type FocusKey = "speed" | "cost" | "learning" | "scale";
+/** Where the founder is: shapes every part of the full report. Reports from before 13 Dec 2026 have none ("idea"). */
+export type FounderStage = "idea" | "building" | "live";
 export type AdvisorRole = "CEO" | "Execution Officer" | "Risk Analyst" | "Psychologist" | "Industry Expert";
 
 export interface RoadmapPhase {
@@ -72,6 +74,7 @@ export interface FullReport {
     month_1_target: string;
     metric_to_watch: string;
   };
+  stage?: FounderStage;
   generated_at: string;
 }
 

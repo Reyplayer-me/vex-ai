@@ -9,32 +9,67 @@ import { googleErrorMessage, startGoogleSignIn } from "@/lib/google-auth";
 import { rememberEmail, VexApiError } from "@/lib/vex-api";
 import { track } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
+import type { FounderStage } from "@/types/verdict";
 
 const TECH_KEY = (id: string) => `vex-technical-${id}`;
+const STAGE_KEY = (id: string) => `vex-stage-${id}`;
+const STAGES: FounderStage[] = ["idea", "building", "live"];
 
-export const rememberTechnical = (id: string, technical: boolean) => {
+const store = (key: string, value: string) => {
   try {
-    localStorage.setItem(TECH_KEY(id), technical ? "1" : "0");
+    localStorage.setItem(key, value);
   } catch {
     /* ignore */
   }
 };
-export const recallTechnical = (id: string): boolean | null => {
+const read = (key: string) => {
   try {
-    const v = localStorage.getItem(TECH_KEY(id));
-    return v === null ? null : v === "1";
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
 };
 
-const INCLUDES = [
-  "The full five-advisor boardroom debate and the board's decision",
-  "A roadmap: Foundations → MVP → Launch → Iterate, with Speed / Cost / Learning / Scale focus",
-  "A build plan and First Weekend Plan for your skill level",
-  "A launch plan: first user, growth channel, week-1 and month-1 targets",
-  "An assumptions checklist so you can track what you've tested",
+export const rememberTechnical = (id: string, technical: boolean) => store(TECH_KEY(id), technical ? "1" : "0");
+export const recallTechnical = (id: string): boolean | null => {
+  const v = read(TECH_KEY(id));
+  return v === null ? null : v === "1";
+};
+export const rememberStage = (id: string, stage: FounderStage) => store(STAGE_KEY(id), stage);
+export const recallStage = (id: string): FounderStage | null => {
+  const v = read(STAGE_KEY(id));
+  return STAGES.includes(v as FounderStage) ? (v as FounderStage) : null;
+};
+
+const STAGE_OPTIONS: { v: FounderStage; label: string }[] = [
+  { v: "idea", label: "Just an idea" },
+  { v: "building", label: "Building it" },
+  { v: "live", label: "Already live" },
 ];
+
+const INCLUDES: Record<FounderStage, string[]> = {
+  idea: [
+    "The full five-advisor boardroom debate and the board's decision",
+    "A roadmap: Foundations → MVP → Launch → Iterate, with Speed / Cost / Learning / Scale focus",
+    "A build plan and First Weekend Plan for your skill level",
+    "A launch plan: first user, growth channel, week-1 and month-1 targets",
+    "An assumptions checklist so you can track what you've tested",
+  ],
+  building: [
+    "The full five-advisor boardroom debate: finish as planned, change it before launch, or stop",
+    "A roadmap: Check demand → Finish the MVP → Launch → Iterate",
+    "What to finish, what to cut before launch, and a plan for this weekend",
+    "A launch plan: first user, growth channel, week-1 and month-1 targets",
+    "An assumptions checklist so you can track what you've tested",
+  ],
+  live: [
+    "The full five-advisor boardroom debate: keep going, change direction, or stop",
+    "A roadmap from where you are: Diagnose → Fix the biggest leak → Next users → Decide",
+    "What to do next, what to stop doing, and one test to run this weekend",
+    "Who to target next and how to reach your first paying users",
+    "An assumptions checklist so you can track what you've tested",
+  ],
+};
 
 interface Props {
   ideaId: string;
@@ -42,19 +77,27 @@ interface Props {
   signedIn: boolean;
   generating: boolean;
   error: string | null;
-  onGenerate: (technical: boolean) => void;
+  onGenerate: (technical: boolean, stage: FounderStage) => void;
 }
 
 // The full report opens straight away: signed-in owners and anonymous visitors
 // holding the run's claim token can both generate it. Signing in is only offered
-// afterwards, to save the report (SaveReport).
+// afterwards, to save the report (SaveReport). The stage question is preselected
+// ("Just an idea"), so the button always works; the answer reshapes the report.
 export const UnlockReport = ({ ideaId, claimToken, signedIn, generating, error, onGenerate }: Props) => {
+  const [stage, setStage] = useState<FounderStage>(recallStage(ideaId) ?? "idea");
   const [technical, setTechnical] = useState<boolean | null>(recallTechnical(ideaId));
   const canGenerate = signedIn || !!claimToken;
 
+  const chooseStage = (v: FounderStage) => {
+    setStage(v);
+    rememberStage(ideaId, v);
+  };
   const chooseTechnical = (v: boolean) => {
-    setTechnical(v);
-    rememberTechnical(ideaId, v);
+    // A second click clears the optional answer.
+    const next = technical === v ? null : v;
+    setTechnical(next);
+    rememberTechnical(ideaId, next === true);
   };
 
   return (
@@ -63,26 +106,18 @@ export const UnlockReport = ({ ideaId, claimToken, signedIn, generating, error, 
         <FileText className="mr-2 inline h-4 w-4 align-[-2px] text-cta" aria-hidden />
         Get the full report <span className="whitespace-nowrap text-sm font-normal text-muted-foreground">(free, no signup)</span>
       </h2>
-      <ul className="mb-5 mt-3 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-        {INCLUDES.map((x) => (
-          <li key={x}>{x}</li>
-        ))}
-      </ul>
 
-      <fieldset className="mb-5">
-        <legend className="mb-2 text-sm font-medium text-foreground">Do you write code?</legend>
-        <div className="grid grid-cols-2 gap-2">
-          {[
-            { v: true, label: "Yes, I code" },
-            { v: false, label: "No, I don't" },
-          ].map((o) => (
+      <fieldset className="mb-4 mt-4">
+        <legend className="mb-2 text-sm font-medium text-foreground">Where are you with it?</legend>
+        <div className="grid grid-cols-3 gap-2">
+          {STAGE_OPTIONS.map((o) => (
             <Button
-              key={o.label}
+              key={o.v}
               type="button"
               variant="outline"
-              aria-pressed={technical === o.v}
-              onClick={() => chooseTechnical(o.v)}
-              className={cn("h-12", technical === o.v && "border-cta bg-cta/10")}
+              aria-pressed={stage === o.v}
+              onClick={() => chooseStage(o.v)}
+              className={cn("h-12 px-2 text-sm", stage === o.v && "border-cta bg-cta/10")}
             >
               {o.label}
             </Button>
@@ -90,14 +125,46 @@ export const UnlockReport = ({ ideaId, claimToken, signedIn, generating, error, 
         </div>
       </fieldset>
 
+      <ul className="mb-5 list-disc space-y-1 pl-5 text-sm text-muted-foreground" aria-live="polite">
+        {INCLUDES[stage].map((x) => (
+          <li key={x}>{x}</li>
+        ))}
+      </ul>
+
+      {stage !== "live" && (
+        <fieldset className="mb-5">
+          <legend className="mb-2 text-sm text-muted-foreground">
+            Do you write code? <span className="text-xs">(optional, tailors the build plan)</span>
+          </legend>
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              { v: true, label: "Yes, I code" },
+              { v: false, label: "No, I don't" },
+            ].map((o) => (
+              <Button
+                key={o.label}
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-pressed={technical === o.v}
+                onClick={() => chooseTechnical(o.v)}
+                className={cn("h-10", technical === o.v && "border-cta bg-cta/10")}
+              >
+                {o.label}
+              </Button>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
       {canGenerate ? (
         <>
           <Button
             variant="cta"
             size="xl"
             className="w-full font-semibold"
-            disabled={technical === null || generating}
-            onClick={() => technical !== null && onGenerate(technical)}
+            disabled={generating}
+            onClick={() => onGenerate(stage !== "live" && technical === true, stage)}
           >
             {generating ? (
               <>
@@ -107,7 +174,6 @@ export const UnlockReport = ({ ideaId, claimToken, signedIn, generating, error, 
               "Get my full report"
             )}
           </Button>
-          {technical === null && <p className="mt-2 text-xs text-muted-foreground">Answer the coding question first so the build plan fits you.</p>}
           {error && (
             <p role="alert" className="mt-3 text-sm text-verdict-kill">
               {error}
@@ -115,7 +181,7 @@ export const UnlockReport = ({ ideaId, claimToken, signedIn, generating, error, 
           )}
         </>
       ) : (
-        <SignInForm ideaId={ideaId} claimToken={claimToken} disabled={technical === null} unlock />
+        <SignInForm ideaId={ideaId} claimToken={claimToken} unlock />
       )}
     </section>
   );

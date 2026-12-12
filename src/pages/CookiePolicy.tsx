@@ -7,7 +7,7 @@ const rows: [string, string, string, string][] = [
   ["Sign-in session (sb-…-auth-token)", "Essential", "Keeps you signed in.", "Until you sign out"],
   ["vex-cookie-consent", "Essential", "Remembers your choice in the cookie banner.", "Until you clear it"],
   ["vex-runs", "Essential", "Remembers results of free runs on this device so you can open them again.", "Until you clear it or delete your data"],
-  ["vex-technical-…", "Essential", "Remembers whether you chose the technical view of a report.", "Until you clear it"],
+  ["vex-technical-…, vex-stage-…", "Essential", "Remembers the stage you picked for a report (just an idea, building or live) and whether you write code.", "Until you clear it"],
   ["vex-google-return-path", "Essential", "Sends you back to the right page after Google sign-in.", "This browser tab only"],
   ["vex-visitor-id, vex-first-seen, vex-return-7d-sent", "Analytics", "A random id and dates used to count visits and returning visitors anonymously. Never linked to your idea, email or account.", "Until you clear it; this tab only if you chose Essential only"],
 ];

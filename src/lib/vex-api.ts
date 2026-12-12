@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { getVisitorId } from "@/lib/analytics";
 import { db } from "@/lib/db";
-import { quickVerdictSchema, type FullReport, type IdeaRecord, type QuickVerdict } from "@/types/verdict";
+import { quickVerdictSchema, type FounderStage, type FullReport, type IdeaRecord, type QuickVerdict } from "@/types/verdict";
 
 const FUNCTIONS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
 const ANON_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -190,8 +190,8 @@ export const deleteMyData = () => callFunction<{ ok: true }>("idea-actions", { a
 
 /** Generates (or reloads) the full report; retries once if the server failed. */
 /** Signed-in owners are recognised by their session; anonymous owners pass the run's claim token. */
-export async function requestFullReport(ideaId: string, technical: boolean, claimToken: string | null = null) {
-  const payload = claimToken ? { ideaId, technical, claimToken, visitorId: getVisitorId() } : { ideaId, technical };
+export async function requestFullReport(ideaId: string, technical: boolean, stage: FounderStage, claimToken: string | null = null) {
+  const payload = claimToken ? { ideaId, technical, stage, claimToken, visitorId: getVisitorId() } : { ideaId, technical, stage };
   const call = () => callFunction<{ report: FullReport; technical: boolean; reused: boolean }>("full-report", payload);
   try {
     return await call();

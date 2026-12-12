@@ -4,7 +4,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { advisorByName } from "@/lib/advisors";
 import { VerdictStamp } from "./VerdictResult";
-import type { FocusKey, FullReport } from "@/types/verdict";
+import type { FocusKey, FounderStage, FullReport } from "@/types/verdict";
 import { cn } from "@/lib/utils";
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
@@ -29,12 +29,49 @@ const FOCUS: { key: FocusKey; label: string; icon: typeof Zap }[] = [
   { key: "scale", label: "Scale", icon: TrendingUp },
 ];
 
-const PHASES = [
-  { key: "foundations", label: "Foundations" },
-  { key: "mvp", label: "MVP" },
-  { key: "launch", label: "Launch" },
-  { key: "iterate", label: "Iterate" },
-] as const;
+const PHASE_KEYS = ["foundations", "mvp", "launch", "iterate"] as const;
+
+interface StageLabels {
+  phases: Record<(typeof PHASE_KEYS)[number], string>;
+  stack: string;
+  mustHave: string;
+  later: string;
+  cut: string;
+  weekend: string;
+  persona: string;
+}
+
+// The report keeps one shape for every stage; only the names change, so reports
+// written before stages existed (no stage = "idea") read exactly as before.
+const LABELS: Record<FounderStage, StageLabels> = {
+  idea: {
+    phases: { foundations: "Foundations", mvp: "MVP", launch: "Launch", iterate: "Iterate" },
+    stack: "Stack",
+    mustHave: "Must have",
+    later: "Later",
+    cut: "Cut for now",
+    weekend: "First Weekend Plan",
+    persona: "Your first user",
+  },
+  building: {
+    phases: { foundations: "Check demand", mvp: "Finish the MVP", launch: "Launch", iterate: "Iterate" },
+    stack: "Stack to finish with",
+    mustHave: "Finish before launch",
+    later: "After launch",
+    cut: "Cut before launch",
+    weekend: "This weekend: get it in front of users",
+    persona: "Your first user",
+  },
+  live: {
+    phases: { foundations: "Diagnose", mvp: "Fix the biggest leak", launch: "Next users", iterate: "Decide" },
+    stack: "Tools to add",
+    mustHave: "Do next",
+    later: "Can wait",
+    cut: "Stop doing",
+    weekend: "This weekend: one test",
+    persona: "Who to target next",
+  },
+};
 
 const Debate = ({ debate }: { debate: FullReport["debate"] }) => (
   <div className="space-y-4">
@@ -91,7 +128,7 @@ const Debate = ({ debate }: { debate: FullReport["debate"] }) => (
   </div>
 );
 
-const Roadmap = ({ roadmap }: { roadmap: FullReport["roadmap"] }) => {
+const Roadmap = ({ roadmap, stage }: { roadmap: FullReport["roadmap"]; stage: FounderStage }) => {
   const [focus, setFocus] = useState<FocusKey>("speed");
   const f = roadmap.focus[focus];
   return (
@@ -116,13 +153,13 @@ const Roadmap = ({ roadmap }: { roadmap: FullReport["roadmap"] }) => {
         <List items={f.changes} />
       </Section>
       <ol className="space-y-4">
-        {PHASES.map((p, i) => {
-          const phase = roadmap.phases[p.key];
+        {PHASE_KEYS.map((key, i) => {
+          const phase = roadmap.phases[key];
           return (
-            <li key={p.key} className="rounded-xl border border-border bg-card/60 p-5">
+            <li key={key} className="rounded-xl border border-border bg-card/60 p-5">
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
                 <h3 className="font-sans text-base font-semibold text-foreground">
-                  {i + 1}. {p.label}
+                  {i + 1}. {LABELS[stage].phases[key]}
                 </h3>
                 {phase.duration && <span className="text-xs text-muted-foreground">{phase.duration}</span>}
               </div>
@@ -141,10 +178,15 @@ const Roadmap = ({ roadmap }: { roadmap: FullReport["roadmap"] }) => {
   );
 };
 
-const Build = ({ plan }: { plan: FullReport["build_plan"] }) => (
+const writtenFor = (stage: FounderStage, type: string) =>
+  stage === "live"
+    ? "Written for a product that's already live."
+    : `Written for a ${type} founder${stage === "building" ? " partway through building" : ""}.`;
+
+const Build = ({ plan, stage }: { plan: FullReport["build_plan"]; stage: FounderStage }) => (
   <div className="space-y-4">
-    <p className="text-sm text-muted-foreground">Written for a {plan.founder_type} founder.</p>
-    <Section title="Stack">
+    <p className="text-sm text-muted-foreground">{writtenFor(stage, plan.founder_type)}</p>
+    <Section title={LABELS[stage].stack}>
       <ul className="space-y-3">
         {plan.tech_stack.map((t, i) => (
           <li key={i} className="text-sm">
@@ -157,14 +199,14 @@ const Build = ({ plan }: { plan: FullReport["build_plan"] }) => (
       </ul>
     </Section>
     <Section title="Feature priority">
-      <p className="mb-1 text-sm font-semibold text-verdict-proceed">Must have</p>
+      <p className="mb-1 text-sm font-semibold text-verdict-proceed">{LABELS[stage].mustHave}</p>
       <List items={plan.feature_priority.must_have} className="mb-3" />
-      <p className="mb-1 text-sm font-semibold text-verdict-pivot">Later</p>
+      <p className="mb-1 text-sm font-semibold text-verdict-pivot">{LABELS[stage].later}</p>
       <List items={plan.feature_priority.later} className="mb-3" />
-      <p className="mb-1 text-sm font-semibold text-verdict-kill">Cut for now</p>
+      <p className="mb-1 text-sm font-semibold text-verdict-kill">{LABELS[stage].cut}</p>
       <List items={plan.feature_priority.cut} />
     </Section>
-    <Section title="First Weekend Plan">
+    <Section title={LABELS[stage].weekend}>
       <p className="mb-3 text-sm text-foreground">{plan.first_weekend.goal}</p>
       <p className="mb-1 text-sm font-semibold text-foreground">Saturday</p>
       <List items={plan.first_weekend.saturday} className="mb-3" />
@@ -174,9 +216,9 @@ const Build = ({ plan }: { plan: FullReport["build_plan"] }) => (
   </div>
 );
 
-const Launch = ({ plan }: { plan: FullReport["launch_plan"] }) => (
+const Launch = ({ plan, stage }: { plan: FullReport["launch_plan"]; stage: FounderStage }) => (
   <div className="space-y-4">
-    <Section title="Your first user">
+    <Section title={LABELS[stage].persona}>
       <p className="text-sm text-foreground">{plan.first_user_persona.who}</p>
       <p className="mt-2 text-sm text-muted-foreground">
         <span className="font-semibold text-foreground">Their pain:</span> {plan.first_user_persona.pain}
@@ -214,13 +256,13 @@ export const FullReportView = ({ report }: { report: FullReport }) => (
       <Debate debate={report.debate} />
     </TabsContent>
     <TabsContent value="roadmap" className="mt-4">
-      <Roadmap roadmap={report.roadmap} />
+      <Roadmap roadmap={report.roadmap} stage={report.stage ?? "idea"} />
     </TabsContent>
     <TabsContent value="build" className="mt-4">
-      <Build plan={report.build_plan} />
+      <Build plan={report.build_plan} stage={report.stage ?? "idea"} />
     </TabsContent>
     <TabsContent value="launch" className="mt-4">
-      <Launch plan={report.launch_plan} />
+      <Launch plan={report.launch_plan} stage={report.stage ?? "idea"} />
     </TabsContent>
   </Tabs>
 );

@@ -318,7 +318,7 @@ const SampleGenerator = () => {
       setLog("Running the free verdict...");
       const r = await runQuickVerdict(idea.trim(), audience.trim(), (s) => setLog(`Running the free verdict: ${s}...`));
       setLog("Writing the full report...");
-      await requestFullReport(r.id, false);
+      await requestFullReport(r.id, false, "idea");
       const { error } = await db.rpc("set_sample_idea", { _idea_id: r.id });
       if (error) throw new Error("set_sample_idea failed");
       setLog("Done. It's now in the /sample rotation.");
