@@ -15,7 +15,7 @@ const faqs = [
   {
     question: "Is my idea private?",
     answer:
-      "Yes, by default. Your idea is stored so we can show you your result and, if you sign in, save it to your account. It's never public unless you press Share, and even then the public page only shows the verdict, the score, the one-line summary and a shortened version of your idea, never the full report. Your idea text is sent to our AI and search providers to produce the result. You can delete everything from your account at any time.",
+      "Yes, by default. Your idea is stored so we can show you your result and, if you sign in, save it to your account. It's never public unless you press Share, and even then the public page only shows the verdict, the score, the one-line summary and a shortened version of your idea, never the full report. Your idea text is sent to our AI and search providers to produce the result. We don't sell your ideas or use them to train AI. You can delete everything from your account at any time.",
   },
   {
     question: "Is this financial or legal advice?",

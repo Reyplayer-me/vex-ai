@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -118,6 +118,15 @@ export const IdeaForm = () => {
         Test my idea (free, no signup)
         <ArrowRight aria-hidden />
       </Button>
+      <p className="flex items-start justify-center gap-2 text-center text-sm text-foreground/85">
+        <Lock className="mt-0.5 h-4 w-4 shrink-0 text-cta" aria-hidden />
+        <span>
+          Your idea stays private. We save it so you can reopen your report, it's never public unless you press Share, and we don't sell it or use it to train AI.{" "}
+          <Link to="/privacy" className="whitespace-nowrap font-medium text-cta underline underline-offset-4">
+            How we handle ideas
+          </Link>
+        </span>
+      </p>
       <div className="text-center">
         <p className="mb-2 text-xs text-muted-foreground">No idea handy? See the board judge one in about a minute:</p>
         <div className="flex flex-wrap justify-center gap-2">
@@ -133,9 +142,6 @@ export const IdeaForm = () => {
           ))}
         </div>
       </div>
-      <p className="text-center text-xs text-muted-foreground">
-        Private by default. Ideas are only shared if you choose to share them.
-      </p>
     </form>
   );
 };
