@@ -190,9 +190,9 @@ export const deleteMyData = () => callFunction<{ ok: true }>("idea-actions", { a
 
 /** Generates (or reloads) the full report; retries once if the server failed. */
 /** Signed-in owners are recognised by their session; anonymous owners pass the run's claim token. */
-export async function requestFullReport(ideaId: string, technical: boolean, stage: FounderStage, claimToken: string | null = null) {
+export async function requestFullReport(ideaId: string, technical: boolean | null, stage: FounderStage, claimToken: string | null = null) {
   const payload = claimToken ? { ideaId, technical, stage, claimToken, visitorId: getVisitorId() } : { ideaId, technical, stage };
-  const call = () => callFunction<{ report: FullReport; technical: boolean; reused: boolean }>("full-report", payload);
+  const call = () => callFunction<{ report: FullReport; technical: boolean | null; reused: boolean }>("full-report", payload);
   try {
     return await call();
   } catch (err) {

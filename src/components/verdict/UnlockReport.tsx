@@ -35,6 +35,13 @@ export const recallTechnical = (id: string): boolean | null => {
   const v = read(TECH_KEY(id));
   return v === null ? null : v === "1";
 };
+export const forgetTechnical = (id: string) => {
+  try {
+    localStorage.removeItem(TECH_KEY(id));
+  } catch {
+    /* ignore */
+  }
+};
 export const rememberStage = (id: string, stage: FounderStage) => store(STAGE_KEY(id), stage);
 export const recallStage = (id: string): FounderStage | null => {
   const v = read(STAGE_KEY(id));
@@ -77,7 +84,7 @@ interface Props {
   signedIn: boolean;
   generating: boolean;
   error: string | null;
-  onGenerate: (technical: boolean, stage: FounderStage) => void;
+  onGenerate: (technical: boolean | null, stage: FounderStage) => void;
 }
 
 // The full report opens straight away: signed-in owners and anonymous visitors
@@ -97,7 +104,8 @@ export const UnlockReport = ({ ideaId, claimToken, signedIn, generating, error, 
     // A second click clears the optional answer.
     const next = technical === v ? null : v;
     setTechnical(next);
-    rememberTechnical(ideaId, next === true);
+    if (next === null) forgetTechnical(ideaId);
+    else rememberTechnical(ideaId, next);
   };
 
   return (
@@ -164,7 +172,7 @@ export const UnlockReport = ({ ideaId, claimToken, signedIn, generating, error, 
             size="xl"
             className="w-full font-semibold"
             disabled={generating}
-            onClick={() => onGenerate(stage !== "live" && technical === true, stage)}
+            onClick={() => onGenerate(stage === "live" ? null : technical, stage)}
           >
             {generating ? (
               <>

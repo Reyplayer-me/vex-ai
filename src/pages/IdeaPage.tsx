@@ -93,7 +93,7 @@ const IdeaPage = () => {
   }, [view]);
 
   const generate = useCallback(
-    async (technical: boolean, stage: FounderStage) => {
+    async (technical: boolean | null, stage: FounderStage) => {
       setGenerating(true);
       setReportError(null);
       track("full_report_requested");
@@ -124,7 +124,7 @@ const IdeaPage = () => {
     params.delete("unlock");
     setParams(params, { replace: true });
     const stage = recallStage(id) ?? "idea";
-    generate(stage !== "live" && recallTechnical(id) === true, stage);
+    generate(stage === "live" ? null : recallTechnical(id), stage);
   }, [user, view, params, setParams, id, generate]);
 
   return (

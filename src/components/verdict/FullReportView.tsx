@@ -181,7 +181,7 @@ const Roadmap = ({ roadmap, stage }: { roadmap: FullReport["roadmap"]; stage: Fo
 const writtenFor = (stage: FounderStage, type: string) =>
   stage === "live"
     ? "Written for a product that's already live."
-    : `Written for a ${type} founder${stage === "building" ? " partway through building" : ""}.`;
+    : `Written for a ${type === "unstated" ? "" : `${type} `}founder${stage === "building" ? " partway through building" : ""}.`;
 
 const Build = ({ plan, stage }: { plan: FullReport["build_plan"]; stage: FounderStage }) => (
   <div className="space-y-4">

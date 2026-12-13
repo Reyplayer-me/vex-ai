@@ -134,7 +134,7 @@ const STAGES: Stage[] = ["idea", "building", "live"];
 // section, so a founder with a live product is never told to build an MVP.
 const STAGE_LINE: Record<Stage, string> = {
   idea: "Stage: just an idea. Nothing is built yet.",
-  building: "Stage: building it. They have started building but have not launched to users yet.",
+  building: "Stage: building it. They have already started building with their own tools but have not launched to users yet. Never tell them to validate before building, to start over, or to rebuild in other tools.",
   live: "Stage: already live. The product is launched and people can use it. Treat what exists as a fact, not a plan.",
 };
 
@@ -148,19 +148,22 @@ const DEBATE_STAGE: Record<Stage, string> = {
 
 const ROADMAP_STAGE: Record<Stage, string> = {
   idea: `You write an execution roadmap in four phases: Foundations (validate before building), MVP (smallest shippable product), Launch (first users), Iterate (learn and decide).`,
-  building: `You write an execution roadmap for a founder partway through building, in four phases. Use the fields this way: foundations = Check demand while you build (talk to target users, try to pre-sell, before more building); mvp = Finish the smallest launchable version (what to finish, what to drop); launch = First users; iterate = Learn and decide.`,
+  building: `You write an execution roadmap for a founder partway through building, in four phases. Use the fields this way: foundations = Check demand while you finish (talk to target users and try to pre-sell in parallel with building, not instead of it); mvp = Finish the smallest launchable version (what to finish, what to drop); launch = First users; iterate = Learn and decide.`,
   live: `You write an execution roadmap for a product that is already live, starting from where it is now, in four phases. Use the fields this way: foundations = Diagnose (what usage, sign-ups, drop-off and feedback should tell them, and what to measure if they don't track it yet); mvp = Fix the biggest leak (one change to the product, pricing, onboarding or positioning, chosen from the verdict's risks); launch = Next users (get the next 10 users or the first paying ones); iterate = Decide (keep going, change direction or stop, and the signal that decides it). Never tell them to build an MVP or to validate before building: the product exists.`,
 };
 
-const BUILD_STAGE = (stage: Stage, technical: boolean) => {
-  const skill = technical
-    ? "They can code: name concrete frameworks and services."
-    : "They do not code: recommend no-code or AI app builders and managed services, and no custom code.";
+const BUILD_STAGE = (stage: Stage, technical: boolean | null) => {
+  const skill =
+    technical === true
+      ? "They can code: name concrete frameworks and services."
+      : technical === false
+        ? "They do not code: recommend no-code or AI app builders and managed services, and no custom code."
+        : "They did not say whether they code: suggest options that work either way (an AI app builder or a common framework).";
   if (stage === "live") {
     return `You write a "what to change next" plan for a product that is already live. tech_stack: at most 4 tools to add or change for the next step (for example analytics, payments, onboarding or email), each with why; assume they keep what they already use and never suggest a rebuild. feature_priority: must_have = what to do next, later = what can wait, cut = what to stop doing or remove. first_weekend: one test they can run this weekend, with Saturday to set it up and Sunday to run it and read the result.`;
   }
   if (stage === "building") {
-    return `You write a build plan for a founder partway through building. ${skill} tech_stack: a sensible stack to finish with; say to keep what already works. feature_priority: must_have = what to finish before launch, later = after launch, cut = what to cut before launch, and be ruthless. first_weekend: what they can finish in two days to get it in front of the first users.`;
+    return `You write a build plan for a founder partway through building with tools they already chose. tech_stack: at most 4 services to add to finish and launch (for example payments, analytics, email or hosting), each with why; never suggest replacing or rebuilding what they use. feature_priority: must_have = what to finish before launch, later = after launch, cut = what to cut before launch, and be ruthless. first_weekend: what they can finish in two days to get it in front of the first users.`;
   }
   return `You write a build plan for a first-time founder. ${skill} Feature priority must be ruthless. The First Weekend Plan is what they can finish in two days.`;
 };
@@ -173,7 +176,7 @@ const LAUNCH_STAGE: Record<Stage, string> = {
     "You write a growth plan for a product that is already live: first_user_persona = who to target next (the people most likely to pay, based on the idea and verdict), one growth channel to focus on, and week-1 and month-1 targets for the next users and the first paying ones, phrased as goals. They have already launched: never tell them to launch.",
 };
 
-function context(idea: any, technical: boolean, stage: Stage) {
+function context(idea: any, technical: boolean | null, stage: Stage) {
   const r = idea.result;
   return `<founder_idea>\n${asData(idea.idea)}\n</founder_idea>
 <audience>\n${asData(idea.audience ?? "") || "not specified"}\n</audience>
@@ -184,7 +187,7 @@ Competitors found: ${r.competitors.length ? r.competitors.map((c: any) => `${asD
 Regulatory flags: ${r.regulatory_flags.map((x: string) => asData(x)).join(" | ") || "none"}
 </result>
 ${STAGE_LINE[stage]}
-${stage === "live" ? "" : `Founder: ${technical ? "can code" : "does not code (prefer no-code and low-code tools)"}.`}`;
+${stage === "live" || technical === null ? "" : `Founder: ${technical ? "can code" : "does not code (prefer no-code and low-code tools)"}.`}`;
 }
 
 const checkList = (v: unknown, max: number) => cleanList(v, max, 300);
@@ -228,7 +231,7 @@ function validateRoadmap(d: any) {
   return { phases, focus: { speed: f(d?.focus?.speed), cost: f(d?.focus?.cost), learning: f(d?.focus?.learning), scale: f(d?.focus?.scale) } };
 }
 
-function validateBuild(d: any, technical: boolean) {
+function validateBuild(d: any, technical: boolean | null) {
   const stack = (Array.isArray(d?.tech_stack) ? d.tech_stack : []).slice(0, 6).map((t: any) => ({
     layer: cleanText(t?.layer, 60) ?? "",
     choice: cleanText(t?.choice, 120) ?? "",
@@ -236,7 +239,7 @@ function validateBuild(d: any, technical: boolean) {
   }));
   if (!stack.length) throw new VexError("internal", "build plan failed validation");
   return {
-    founder_type: technical ? "technical" : "non-technical",
+    founder_type: technical === true ? "technical" : technical === false ? "non-technical" : "unstated",
     tech_stack: stack,
     feature_priority: {
       must_have: checkList(d?.feature_priority?.must_have, 5),
@@ -282,7 +285,8 @@ serve(async (req) => {
   }
   const ideaId = typeof body?.ideaId === "string" ? body.ideaId : "";
   const stage: Stage = STAGES.includes(body?.stage) ? body.stage : "idea";
-  const technical = stage !== "live" && body?.technical === true;
+  // true / false when the founder answered the optional coding question, null when not (or live).
+  const technical: boolean | null = stage !== "live" && typeof body?.technical === "boolean" ? body.technical : null;
   const claimToken = typeof body?.claimToken === "string" ? body.claimToken : "";
   const visitorId = typeof body?.visitorId === "string" ? body.visitorId.slice(0, 64) : "";
   if (!/^[0-9a-f-]{36}$/i.test(ideaId)) return fail("invalid_input");

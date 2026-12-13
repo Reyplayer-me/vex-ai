@@ -62,7 +62,7 @@ export interface FullReport {
     focus: Record<FocusKey, { headline: string; changes: string[] }>;
   };
   build_plan: {
-    founder_type: "technical" | "non-technical";
+    founder_type: "technical" | "non-technical" | "unstated";
     tech_stack: { layer: string; choice: string; why: string }[];
     feature_priority: { must_have: string[]; later: string[]; cut: string[] };
     first_weekend: { goal: string; saturday: string[]; sunday: string[] };
