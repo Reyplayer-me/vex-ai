@@ -316,7 +316,7 @@ const SampleGenerator = () => {
     setBusy(true);
     try {
       setLog("Running the free verdict...");
-      const r = await runQuickVerdict(idea.trim(), audience.trim(), (s) => setLog(`Running the free verdict: ${s}...`));
+      const r = await runQuickVerdict(idea.trim(), audience.trim(), "idea", (s) => setLog(`Running the free verdict: ${s}...`));
       setLog("Writing the full report...");
       await requestFullReport(r.id, false, "idea");
       const { error } = await db.rpc("set_sample_idea", { _idea_id: r.id });

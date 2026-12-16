@@ -9,9 +9,19 @@ import { Input } from "@/components/ui/input";
 import { RunProgress } from "./RunProgress";
 import { runQuickVerdict, saveLocalRun, VexApiError, type RunStage } from "@/lib/vex-api";
 import { track } from "@/lib/analytics";
+import { cn } from "@/lib/utils";
+import type { FounderStage } from "@/types/verdict";
+import { rememberStage } from "./UnlockReport";
 
 const MAX_IDEA = 1500;
 const MAX_AUDIENCE = 200;
+
+// Where the founder is, so the board judges a live product on growth, not on whether to build it.
+const FOUNDER_STAGES: { v: FounderStage; label: string }[] = [
+  { v: "idea", label: "Just an idea" },
+  { v: "building", label: "Building it" },
+  { v: "live", label: "Already live" },
+];
 
 // One-click examples, so a visitor can see a real verdict without having an idea ready.
 const EXAMPLES = [
@@ -24,6 +34,7 @@ export const IdeaForm = () => {
   const navigate = useNavigate();
   const [idea, setIdea] = useState("");
   const [audience, setAudience] = useState("");
+  const [founderStage, setFounderStage] = useState<FounderStage>("idea");
   const [stage, setStage] = useState<RunStage | null>(null);
   const [error, setError] = useState<{ message: string; code: string } | null>(null);
   const [signedIn, setSignedIn] = useState(false);
@@ -42,10 +53,11 @@ export const IdeaForm = () => {
   const tryExample = async (ex: (typeof EXAMPLES)[number]) => {
     setIdea(ex.idea);
     setAudience(ex.audience);
-    await run(ex.idea, ex.audience);
+    setFounderStage("idea");
+    await run(ex.idea, ex.audience, "idea");
   };
 
-  const run = async (ideaText: string, audienceText: string) => {
+  const run = async (ideaText: string, audienceText: string, stageChoice: FounderStage = founderStage) => {
     const trimmed = ideaText.trim();
     if (trimmed.length < 15) {
       setError({ code: "invalid_input", message: "Give us a bit more: what you want to build and who it's for." });
@@ -56,7 +68,8 @@ export const IdeaForm = () => {
     track("idea_submitted");
     try {
       const aud = audienceText.trim();
-      const result = await runQuickVerdict(trimmed, aud, setStage);
+      const result = await runQuickVerdict(trimmed, aud, stageChoice, setStage);
+      rememberStage(result.id, stageChoice); // preselects the same answer when they open the full report
       if (result.claimToken) saveLocalRun({ ...result, idea: trimmed, audience: aud });
       navigate(`/idea/${result.id}`, { state: { run: { ...result, idea: trimmed, audience: aud } } });
     } catch (err) {
@@ -102,6 +115,24 @@ export const IdeaForm = () => {
           className="h-12 bg-background/60 text-base"
         />
       </div>
+
+      <fieldset>
+        <legend className="mb-2 block text-sm text-foreground">Where are you with it?</legend>
+        <div className="grid grid-cols-3 gap-2">
+          {FOUNDER_STAGES.map((o) => (
+            <Button
+              key={o.v}
+              type="button"
+              variant="outline"
+              aria-pressed={founderStage === o.v}
+              onClick={() => setFounderStage(o.v)}
+              className={cn("h-11 px-2 text-sm", founderStage === o.v && "border-cta bg-cta/10")}
+            >
+              {o.label}
+            </Button>
+          ))}
+        </div>
+      </fieldset>
 
       {error && (
         <div role="alert" className="rounded-lg border border-verdict-kill/40 bg-verdict-kill/10 p-3 text-sm text-foreground">

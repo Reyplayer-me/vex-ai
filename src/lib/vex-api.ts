@@ -71,13 +71,13 @@ export interface RunResult {
   result: QuickVerdict;
 }
 
-async function streamVerdict(idea: string, audience: string, onStage: (s: RunStage) => void): Promise<RunResult> {
+async function streamVerdict(idea: string, audience: string, stage: FounderStage, onStage: (s: RunStage) => void): Promise<RunResult> {
   let res: Response;
   try {
     res = await fetch(`${FUNCTIONS_URL}/quick-verdict`, {
       method: "POST",
       headers: await headers(),
-      body: JSON.stringify({ idea, audience, visitorId: getVisitorId() }),
+      body: JSON.stringify({ idea, audience, stage, visitorId: getVisitorId() }),
     });
   } catch {
     throw networkError();
@@ -112,13 +112,13 @@ async function streamVerdict(idea: string, audience: string, onStage: (s: RunSta
 }
 
 /** Runs the free verdict, retrying once automatically on retryable failures. */
-export async function runQuickVerdict(idea: string, audience: string, onStage: (s: RunStage) => void) {
+export async function runQuickVerdict(idea: string, audience: string, stage: FounderStage, onStage: (s: RunStage) => void) {
   try {
-    return await streamVerdict(idea, audience, onStage);
+    return await streamVerdict(idea, audience, stage, onStage);
   } catch (err) {
     if (err instanceof VexApiError && err.retryable) {
       onStage("screening");
-      return streamVerdict(idea, audience, onStage);
+      return streamVerdict(idea, audience, stage, onStage);
     }
     throw err;
   }
