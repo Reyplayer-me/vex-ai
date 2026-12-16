@@ -168,7 +168,7 @@ const IdeaPage = () => {
         {status === "ready" && view && (
           <div className="space-y-6">
             <h1 className="sr-only">The board's verdict</h1>
-            <VerdictResult idea={view.idea} result={view.result} />
+            <VerdictResult idea={view.idea} result={view.result} stage={recallStage(view.id) ?? "idea"} />
             <ShareVerdict
               ideaId={view.id}
               idea={view.idea}

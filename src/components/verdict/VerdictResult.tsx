@@ -1,5 +1,5 @@
 import { AlertTriangle, ExternalLink, HelpCircle, Info, Scale, ShieldAlert, Sparkles, TrendingUp } from "lucide-react";
-import type { QuickVerdict, Verdict } from "@/types/verdict";
+import type { FounderStage, QuickVerdict, Verdict } from "@/types/verdict";
 import { cn } from "@/lib/utils";
 
 export const VERDICT_STYLE: Record<Verdict, { text: string; border: string; bg: string; label: string }> = {
@@ -76,7 +76,13 @@ const CardTitle = ({ icon: Icon, children }: { icon: typeof Info; children: Reac
   </h3>
 );
 
-export const VerdictResult = ({ idea, result }: { idea: string; result: QuickVerdict }) => {
+const QUESTION_TITLE: Record<FounderStage, string> = {
+  idea: "The question to answer before you build",
+  building: "The question to answer before you launch",
+  live: "The question to answer next",
+};
+
+export const VerdictResult = ({ idea, result, stage = "idea" }: { idea: string; result: QuickVerdict; stage?: FounderStage }) => {
   const style = VERDICT_STYLE[result.verdict];
   return (
     <div className="space-y-4">
@@ -123,7 +129,7 @@ export const VerdictResult = ({ idea, result }: { idea: string; result: QuickVer
       )}
 
       <Card className="border-advisor-risk/40">
-        <CardTitle icon={HelpCircle}>The question to answer before you build</CardTitle>
+        <CardTitle icon={HelpCircle}>{QUESTION_TITLE[stage]}</CardTitle>
         <p className="text-lg font-medium text-foreground">{result.killer_question}</p>
         <p className="mt-2 text-xs text-muted-foreground">From the Risk Analyst</p>
       </Card>
