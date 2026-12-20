@@ -235,11 +235,17 @@ const Auth = () => {
               >
                 Use a different email
               </Button>
-              <Link to="/auth?mode=login">
-                <Button variant="ghost" className="w-full text-muted-foreground">
-                  Back to login
-                </Button>
-              </Link>
+              <Button
+                variant="ghost"
+                className="w-full text-muted-foreground"
+                onClick={() => {
+                  setVerificationSent(false);
+                  setPassword("");
+                  navigate(`/auth?mode=login&next=${encodeURIComponent(next)}`);
+                }}
+              >
+                Back to login
+              </Button>
             </div>
           </div>
         </main>
