@@ -118,7 +118,7 @@ const Auth = () => {
           } else if (error.code === "weak_password") {
             toast({
               title: "Pick a different password",
-              description: "That password is too common or has shown up in a data leak. Try a longer one you don't use anywhere else.",
+              description: "Please use at least 6 characters.",
               variant: "destructive",
             });
           } else if (error.code === "email_address_invalid") {
@@ -309,7 +309,7 @@ const Auth = () => {
                 </button>
               </div>
               {!isLogin && (
-                <p className="text-xs text-muted-foreground">At least 6 characters. Common or leaked passwords are blocked.</p>
+                <p className="text-xs text-muted-foreground">At least 6 characters.</p>
               )}
             </div>
 
