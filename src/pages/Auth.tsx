@@ -109,10 +109,28 @@ const Auth = () => {
         });
 
         if (error) {
-          if (error.message.includes("already registered")) {
+          if (error.code === "user_already_exists" || error.message.includes("already registered")) {
             toast({
               title: "Account exists",
               description: "This email is already registered. Try logging in instead.",
+              variant: "destructive",
+            });
+          } else if (error.code === "weak_password") {
+            toast({
+              title: "Pick a different password",
+              description: "That password is too common or has shown up in a data leak. Try a longer one you don't use anywhere else.",
+              variant: "destructive",
+            });
+          } else if (error.code === "email_address_invalid") {
+            toast({
+              title: "Check your email",
+              description: "That email address can't be used. Please check it or try another one.",
+              variant: "destructive",
+            });
+          } else if (error.status === 429) {
+            toast({
+              title: "Too many tries",
+              description: "Please wait a minute and try again.",
               variant: "destructive",
             });
           } else {
@@ -283,6 +301,9 @@ const Auth = () => {
                   )}
                 </button>
               </div>
+              {!isLogin && (
+                <p className="text-xs text-muted-foreground">At least 6 characters. Common or leaked passwords are blocked.</p>
+              )}
             </div>
 
             <Button
