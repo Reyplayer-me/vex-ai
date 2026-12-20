@@ -29,6 +29,7 @@ const Auth = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [verificationSent, setVerificationSent] = useState(false);
+  const [resending, setResending] = useState(false);
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
@@ -74,7 +75,7 @@ const Auth = () => {
           if (error.message.includes("Email not confirmed")) {
             toast({
               title: "Email not verified",
-              description: "Please check your inbox and verify your email before logging in.",
+              description: "Click the link we emailed you first. Check your spam folder too.",
               variant: "destructive",
             });
           } else if (error.message.includes("Invalid login credentials")) {
@@ -177,6 +178,21 @@ const Auth = () => {
     }
   };
 
+  const resendVerification = async () => {
+    setResending(true);
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: email.trim(),
+      options: { emailRedirectTo: `${window.location.origin}/auth?mode=login&next=${encodeURIComponent(next)}` },
+    });
+    setResending(false);
+    toast(
+      error
+        ? { title: "Couldn't resend yet", description: "Please wait a minute and try again.", variant: "destructive" }
+        : { title: "Email sent again", description: "Check your inbox and spam folder." },
+    );
+  };
+
   if (verificationSent) {
     return (
       <div className="flex min-h-screen flex-col bg-background relative overflow-hidden">
@@ -206,9 +222,12 @@ const Auth = () => {
             </h1>
             <p className="mb-6 text-muted-foreground">
               We've sent a verification link to <span className="font-medium text-foreground">{email}</span>. 
-              Click the link to verify your account and get started.
+              Click the link to verify your account and get started. It can take a minute, and it may land in spam.
             </p>
             <div className="space-y-3">
+              <Button className="w-full" onClick={resendVerification} disabled={resending}>
+                {resending ? "Sending..." : "Resend email"}
+              </Button>
               <Button
                 variant="outline"
                 className="w-full"
