@@ -153,6 +153,13 @@ const Auth = () => {
           return;
         }
 
+        // Email confirmation is off, so signup returns a session and the auth
+        // listener above takes the user straight in. No email is sent.
+        if (data?.session) {
+          toast({ title: "Account created", description: "You're signed in." });
+          return;
+        }
+
         setVerificationSent(true);
         toast({
           title: "Verification email sent!",
