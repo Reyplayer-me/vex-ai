@@ -157,16 +157,42 @@ interface ToolCallOptions {
   timeoutMs?: number;
 }
 
+// OpenRouter model ids for the models our functions ask for: a main model and a
+// backup OpenRouter tries if the first is down or busy. All are paid Gemini
+// models; free models are avoided because their providers may train on prompts.
+const OPENROUTER_MODELS: Record<string, string[]> = {
+  "google/gemini-2.5-flash": ["google/gemini-3.1-flash-lite", "google/gemini-2.5-flash-lite"],
+  "google/gemini-2.5-flash-lite": ["google/gemini-2.5-flash-lite", "google/gemini-3.1-flash-lite"],
+};
+
+function aiProvider(model: string) {
+  const openrouterKey = Deno.env.get("OPENROUTER_API_KEY");
+  if (openrouterKey) {
+    return {
+      url: "https://openrouter.ai/api/v1/chat/completions",
+      key: openrouterKey,
+      extra: {
+        models: OPENROUTER_MODELS[model] ?? OPENROUTER_MODELS["google/gemini-2.5-flash"],
+        // Only providers that don't store or train on prompts (our privacy promise).
+        provider: { data_collection: "deny" },
+      },
+      headers: { "HTTP-Referer": "https://vexai.win", "X-Title": "Vex" },
+    };
+  }
+  const lovableKey = Deno.env.get("LOVABLE_API_KEY");
+  if (!lovableKey) throw new VexError("internal", "No AI key is configured");
+  return { url: "https://ai.gateway.lovable.dev/v1/chat/completions", key: lovableKey, extra: { model }, headers: {} };
+}
+
 /**
- * Calls the Lovable AI gateway with a forced tool call and returns the parsed
- * arguments. Retries once on timeouts and 5xx; never retries 4xx.
+ * Calls the AI provider (OpenRouter if its key is set, else the Lovable AI gateway) with a forced tool call and returns the
+ * parsed arguments. Retries once on timeouts and 5xx; never retries 4xx.
  */
 export async function aiToolCall<T>(opts: ToolCallOptions): Promise<T> {
-  const key = Deno.env.get("LOVABLE_API_KEY");
-  if (!key) throw new VexError("internal", "LOVABLE_API_KEY is not configured");
+  const provider = aiProvider(opts.model ?? "google/gemini-2.5-flash");
 
   const body = JSON.stringify({
-    model: opts.model ?? "google/gemini-2.5-flash",
+    ...provider.extra,
     max_tokens: opts.maxTokens,
     temperature: 0.3,
     messages: [
@@ -181,18 +207,18 @@ export async function aiToolCall<T>(opts: ToolCallOptions): Promise<T> {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const res = await withTimeout(opts.timeoutMs ?? 45_000, (signal) =>
-        fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        fetch(provider.url, {
           method: "POST",
-          headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+          headers: { ...provider.headers, Authorization: `Bearer ${provider.key}`, "Content-Type": "application/json" },
           body,
           signal,
         }),
       );
       if (res.status === 429 || res.status === 402) {
-        throw new VexError("busy", `AI gateway ${res.status}`);
+        throw new VexError("busy", `AI provider ${res.status}`);
       }
       if (!res.ok) {
-        lastDetail = `AI gateway ${res.status}: ${(await res.text()).slice(0, 300)}`;
+        lastDetail = `AI provider ${res.status}: ${(await res.text()).slice(0, 300)}`;
         if (res.status >= 500) continue;
         throw new VexError("internal", lastDetail);
       }
