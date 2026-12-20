@@ -165,7 +165,12 @@ const OPENROUTER_MODELS: Record<string, string[]> = {
   "google/gemini-2.5-flash-lite": ["google/gemini-2.5-flash-lite", "google/gemini-3.1-flash-lite"],
 };
 
-function aiProvider(model: string) {
+function aiProvider(model: string): {
+  url: string;
+  key: string;
+  extra: Record<string, unknown>;
+  headers: Record<string, string>;
+} {
   const openrouterKey = Deno.env.get("OPENROUTER_API_KEY");
   if (openrouterKey) {
     return {
