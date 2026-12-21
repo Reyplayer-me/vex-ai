@@ -47,17 +47,18 @@ export const IdeaForm = () => {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await run(idea, audience);
+    // An unchanged example (e.g. a retry after an error) still counts as an example.
+    await run(idea, audience, founderStage, EXAMPLES.some((ex) => ex.idea === idea.trim()));
   };
 
   const tryExample = async (ex: (typeof EXAMPLES)[number]) => {
     setIdea(ex.idea);
     setAudience(ex.audience);
     setFounderStage("idea");
-    await run(ex.idea, ex.audience, "idea");
+    await run(ex.idea, ex.audience, "idea", true);
   };
 
-  const run = async (ideaText: string, audienceText: string, stageChoice: FounderStage = founderStage) => {
+  const run = async (ideaText: string, audienceText: string, stageChoice: FounderStage = founderStage, isExample = false) => {
     const trimmed = ideaText.trim();
     if (trimmed.length < 15) {
       setError({ code: "invalid_input", message: "Give us a bit more: what you want to build and who it's for." });
@@ -65,7 +66,8 @@ export const IdeaForm = () => {
     }
     setError(null);
     setStage("screening");
-    track("idea_submitted");
+    // Examples are counted apart, so idea_submitted stays "ran their own idea".
+    track(isExample ? "example_submitted" : "idea_submitted");
     try {
       const aud = audienceText.trim();
       const result = await runQuickVerdict(trimmed, aud, stageChoice, setStage);

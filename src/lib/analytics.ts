@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 export type VexEvent =
   | "page_view"
   | "idea_submitted"
+  | "example_submitted" // a one-click homepage example, not their own idea
   | "verdict_shown"
   | "share_card_downloaded"
   | "share_link_copied"

@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 const FUNNEL: VexEvent[] = [
   "page_view",
   "idea_submitted",
+  "example_submitted",
   "verdict_shown",
   "share_card_downloaded",
   "share_link_copied",
@@ -479,6 +480,7 @@ const Admin = () => {
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
               Visitors are random browser ids. People who declined cookies get a new id each session, so visitor counts run slightly high.
+              From 21 Dec 2026, runs from the homepage examples count as example_submitted; before that they were part of idea_submitted.
             </p>
 
             <section className="mt-10">
