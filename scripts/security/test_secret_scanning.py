@@ -1,5 +1,6 @@
 """Exercise the real scanner using synthetic fixtures; never print matched values."""
 import base64
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -48,7 +49,9 @@ class CredentialScanningTests(unittest.TestCase):
 
     def test_other_api_key_blocks_even_in_public_env_field(self):
         # Only the exact public key is allowed, not anything else in the same field.
-        self.assertEqual(self.scan(".env", 'VITE_SUPABASE_PUBLISHABLE_KEY="sb_secret_' + "q7Zk2Vx9Lm4Tn8Rw3Yb6Hd" + '"'), 1)
+        # Built at run time, so Python's cached bytecode never holds a key-shaped string.
+        fake = "sb_secret_" + hashlib.sha256(b"synthetic-scanner-fixture").hexdigest()[:32]
+        self.assertEqual(self.scan(".env", f'VITE_SUPABASE_PUBLISHABLE_KEY="{fake}"'), 1)
 
     def test_clean_code_passes(self):
         self.assertEqual(self.scan("src/clean.ts", "export const enabled = true;"), 0)
