@@ -6,13 +6,13 @@ import {
   aiToolCall, asData, cleanText, clientIp, corsHeaders, DATA_RULE, fail,
   friendly, getUser, hasAccess, isAdmin, MONEY_RULE, randomToken, salt, type SearchResult, serviceClient, sha256, VexError, webExtract, webSearch,
 } from "../_shared/vex.ts";
-import { buildResult, cleanProducts, mentions, precheck, showsPrice } from "../_shared/verdict-rules.ts";
+import { buildResult, cleanProducts, mentions, precheck, type Product, showsPrice } from "../_shared/verdict-rules.ts";
 import { RUN_LIMITS, runLimitPlan } from "../_shared/run-limits.ts";
 
 const MAX_IDEA = 1500;
 const MAX_AUDIENCE = 200;
 const CACHE_HOURS = 24;
-const PROMPT_VERSION = "v8"; // bump when scoring changes, so cached verdicts aren't reused
+const PROMPT_VERSION = "v9"; // bump when scoring changes, so cached verdicts aren't reused
 
 
 const SCREEN_SCHEMA = {
@@ -20,7 +20,7 @@ const SCREEN_SCHEMA = {
   properties: {
     status: { type: "string", enum: ["ok", "gibberish", "abusive", "not_an_idea"] },
     short_name: { type: "string", description: "3-8 word neutral description of the product" },
-    competitor_query: { type: "string", description: "web search query to find existing products that do this" },
+    competitor_query: { type: "string", description: "web search query to find existing products that do this exact job. Name the job itself, e.g. 'software to chase overdue invoices', not the audience's general software such as 'CRM for agencies'" },
     current_tools_query: { type: "string", description: "web search query to find the mainstream software these buyers already use whose built-in features cover part of this job, e.g. 'accounting software with automatic invoice reminders'" },
     known_products: { type: "array", items: { type: "string" }, maxItems: 5, description: "names of real products you know that do this job or part of it: direct rivals first, then mainstream tools with it built in. Leave empty if unsure" },
     regulatory_query: { type: "string", description: "web search query for laws, licences or regulations that could apply" },
@@ -113,6 +113,7 @@ EVIDENCE RULES:
 - List the closest alternatives, up to 3: direct rivals doing the same job for the same buyer, plus the mainstream tools these buyers already use that have part of this job built in. If a result shows such a built-in feature, give one of the 3 places to that tool and say in "difference" what it already covers.
 - "Likely closest products" is a researcher's shortlist. List each one that a result really describes and that competes with this idea, unless a closer rival takes its place; aim for 3 competitors when the results support 3.
 - P results are pricing pages and pricing searches. Look there for each competitor's price before writing "Pricing not found".
+- For prices, trust the product's own site over any other page.
 - Pricing must be stated in a search result; give its id as pricing_source_id. Otherwise write "Pricing not found".
 - If there are no usable results, return an empty competitors list.
 - Regulatory flags should reflect the regulatory search results or widely known law for the domain. Return an empty list if nothing applies.
@@ -171,12 +172,12 @@ type WebResult = Omit<SearchResult, "id">;
  * product knowledge only decides where to look; buildResult still needs a source.
  * Never throws: a verdict without prices is better than no verdict.
  */
-async function findPrices(ideaBlock: string, found: WebResult[], known: string): Promise<{ names: string[]; pages: WebResult[] }> {
+async function findPrices(ideaBlock: string, found: WebResult[], known: string): Promise<{ products: Product[]; pages: WebResult[] }> {
   try {
     const list = found.map((r) => `${asData(r.title)}\nURL: ${r.url}\n${asData(r.content)}`).join("\n\n");
     const picked = await aiToolCall<any>({
       model: "google/gemini-2.5-flash-lite",
-      system: `You shortlist the products a founder's idea really competes with.\n${DATA_RULE}\nPick up to 4 real software products or services, closest first: those doing the same job for the same buyer, then at least one mainstream tool these buyers already use that has part of this job built in, if one exists. Use the search results and the possible products. Skip blogs, review sites, directories and agencies. Give the product's own website, never the page that mentions it.`,
+      system: `You shortlist the products a founder's idea really competes with.\n${DATA_RULE}\nPick up to 4 real software products or services, closest first: those whose main job is the same as this idea's, then at least one well-known mainstream tool these buyers already use that has part of this job built in, if one exists. Serving the same audience is not enough; the product must do the job. Use the search results and the possible products. Skip blogs, review sites, directories and agencies. Give the product's own website, never the page that mentions it.`,
       user: `${ideaBlock}\n<search_results>\n${list}\n\nPossible products: ${asData(known) || "none"}\n</search_results>`,
       toolName: "shortlist_products",
       schema: SHORTLIST_SCHEMA,
@@ -197,10 +198,10 @@ async function findPrices(ideaBlock: string, found: WebResult[], known: string):
     }
     const searches = await Promise.all(missing.slice(0, 2).map((name) => webSearch(`${name} pricing plans cost per month`, 3)));
     searches.forEach((results, i) => priced.push(...(results ?? []).filter((r) => mentions(missing[i], r))));
-    return { names: products.map((p) => p.name), pages: priced.filter((r, i, all) => all.findIndex((x) => x.url === r.url) === i) };
+    return { products, pages: priced.filter((r, i, all) => all.findIndex((x) => x.url === r.url) === i) };
   } catch (err) {
     console.error("quick-verdict: price lookup failed", err instanceof VexError ? err.detail : err instanceof Error ? err.name : err);
-    return { names: [], pages: [] };
+    return { products: [], pages: [] };
   }
 }
 
@@ -300,7 +301,7 @@ serve(async (req) => {
           ]);
           const searchOk = direct !== null || tools !== null;
           const comp = [...(direct ?? []), ...(tools ?? [])].filter((r, i, all) => all.findIndex((x) => x.url === r.url) === i);
-          const shortlist = searchOk ? await findPrices(ideaBlock, comp, known) : { names: [], pages: [] };
+          const shortlist = searchOk ? await findPrices(ideaBlock, comp, known) : { products: [], pages: [] };
           const sources: SearchResult[] = [
             ...comp.map((r, i) => ({ ...r, id: `C${i + 1}` })),
             ...shortlist.pages.map((r, i) => ({ ...r, id: `P${i + 1}` })),
@@ -313,7 +314,7 @@ serve(async (req) => {
             : "NO SEARCH RESULTS AVAILABLE. Return an empty competitors list.";
           const raw = await aiToolCall<any>({
             system: STAGE_RULES[stage] ? `${VERDICT_SYSTEM}\n\n${STAGE_RULES[stage]}` : VERDICT_SYSTEM,
-            user: `${ideaBlock}\n<search_results>\n${evidence}\n\nLikely closest products: ${asData(shortlist.names.join(", ")) || "none"}\n</search_results>\n\nGive the board's verdict.`,
+            user: `${ideaBlock}\n<search_results>\n${evidence}\n\nLikely closest products: ${asData(shortlist.products.map((p) => p.name).join(", ")) || "none"}\n</search_results>\n\nGive the board's verdict. In competitors, start with the likely closest products that a result names (up to 3), skipping only those that don't do any part of this job.`,
             toolName: "board_verdict",
             schema: VERDICT_SCHEMA,
             maxTokens: 3000,
@@ -321,7 +322,7 @@ serve(async (req) => {
           });
 
           sse(controller, "stage", { stage: "checking" });
-          result = buildResult(raw, sources, searchOk, `${idea} ${audience}`);
+          result = buildResult(raw, sources, searchOk, `${idea} ${audience}`, shortlist.products);
           if (searchOk) {
             await db.from("verdict_cache").upsert({ input_hash: inputHash, result, created_at: new Date().toISOString() });
           }

@@ -278,7 +278,7 @@ export async function webSearch(query: string, maxResults = 6): Promise<Omit<Sea
         .filter((r: any) => typeof r?.url === "string" && /^https?:\/\//.test(r.url))
         .map((r: any) => ({
           title: String(r.title ?? "").slice(0, 200),
-          url: String(r.url),
+          url: String(r.url).replace(/^(https?:\/\/)[^/@]*@/, "$1"),
           content: String(r.content ?? "").slice(0, 700),
         }));
     } catch (err) {

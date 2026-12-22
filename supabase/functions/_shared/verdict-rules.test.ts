@@ -212,8 +212,21 @@ Deno.test("a real product cited to the wrong result is kept, an invented one is 
   assertEquals(r.competitors.map((c: { name: string; pricing: string }) => [c.name, c.pricing]), [["Xero", "$29 per month"]]);
 });
 
-Deno.test("short product names must match a whole word", () => {
+Deno.test("product names must match whole words", () => {
   const page = (content: string) => ({ url: "https://news.example", content });
   assert(!mentions("Ada", page("Based in Canada")));
   assert(mentions("Ada", page("Ada answers support chats")));
+  assert(!mentions("Astro", page("AstroPrint pricing plans")));
+  assert(mentions("Fireflies.ai", page("Try Fireflies AI today")));
+  assert(mentions("Budget Bites", { url: "https://budgetbites.example", content: "" }));
+});
+
+// 22 Dec 2026: a Fireflies price linked to a lookalike domain instead of fireflies.ai.
+Deno.test("uses the official site for the link and price, not a lookalike", () => {
+  const pages = [
+    { id: "P1", title: "Fee", url: "https://www.firefliesai.org/fee", content: "Fireflies.ai costs $10 a month" },
+    { id: "P2", title: "Pricing", url: "https://fireflies.ai/pricing", content: "Fireflies.ai Pro $10 a month" },
+  ];
+  const r = buildResult(raw([{ name: "Fireflies.ai", source_id: "P1", pricing: "$10 a month", pricing_source_id: "P1", difference: "" }]), pages, true, "", [{ name: "Fireflies.ai", host: "fireflies.ai" }]);
+  assertEquals([r.competitors[0].url, r.competitors[0].pricing_url], ["https://fireflies.ai/pricing", "https://fireflies.ai/pricing"]);
 });

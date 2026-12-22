@@ -96,14 +96,19 @@ export interface Product {
 const squash = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 
-/** True when the text or URL of a result really mentions this product. */
+/** True when a result really names this product, as whole words: "Astro" doesn't match "AstroPrint". */
 export function mentions(name: string, source: Pick<SearchResult, "url" | "content"> & { title?: string }) {
-  const token = squash(name);
-  if (token.length < 2) return false;
-  const words = `${source.title ?? ""} ${source.content} ${source.url}`;
-  if (token.length >= 5) return squash(words).includes(token);
-  // Short names need a whole word, so "Ada" doesn't match "Canada".
-  return words.toLowerCase().split(/[^\p{L}\p{N}]+/u).includes(token);
+  const parts = name.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  if (parts.join("").length < 2) return false;
+  const pattern = `(?<![\\p{L}\\p{N}])${parts.join("[^\\p{L}\\p{N}]*")}(?![\\p{L}\\p{N}])`;
+  return new RegExp(pattern, "iu").test(`${source.title ?? ""} ${source.content} ${source.url}`);
+}
+
+/** True when a result is on the product's own site. Uses the shortlisted domain when there is one, so a lookalike domain doesn't count. */
+function isOwnSite(name: string, url: string, products: Product[]) {
+  const host = hostOf(url);
+  const official = products.find((p) => p.host && squash(p.name) === squash(name))?.host;
+  return official ? host === official || host.endsWith(`.${official}`) : squash(host).startsWith(squash(name));
 }
 
 /** Cleans the AI's shortlist: real-looking domains only, no duplicates. */
@@ -174,7 +179,7 @@ export function founderCurrency(idea: string, sources: Pick<SearchResult, "conte
 
 const NO_PRICE = "Pricing not found in search results";
 
-export function buildResult(raw: any, sources: SearchResult[], searchOk: boolean, idea = "") {
+export function buildResult(raw: any, sources: SearchResult[], searchOk: boolean, idea = "", products: Product[] = []) {
   const s = raw?.scores ?? {};
   const scores = {
     problem_clarity: clampScore(s.problem_clarity),
@@ -210,12 +215,13 @@ export function buildResult(raw: any, sources: SearchResult[], searchOk: boolean
       if (seenNames.has(squash(name))) return null;
       seenNames.add(squash(name));
       // Link to the product's own site when we have it, not to a list that names it.
-      const ownSite = [src, ...sources].find((r) => mentions(name, r) && squash(hostOf(r.url)).startsWith(squash(name)));
+      const ownPages = [src, ...sources].filter((r) => mentions(name, r) && isOwnSite(name, r.url, products));
       const price = cleanText(c?.pricing, 120) ?? "";
-      const priceSrc = [byId.get(String(c?.pricing_source_id ?? "").trim()), src, ...sources.filter((r) => r.id.startsWith("P"))].find((r) => r && priceBacked(price, name, r));
+      // The product's own pages come first as proof of its price.
+      const priceSrc = [...ownPages, byId.get(String(c?.pricing_source_id ?? "").trim()), src, ...sources.filter((r) => r.id.startsWith("P"))].find((r) => r && priceBacked(price, name, r));
       return {
         name,
-        url: (ownSite ?? src).url,
+        url: (ownPages[0] ?? src).url,
         pricing: priceSrc ? price : NO_PRICE,
         pricing_url: priceSrc?.url ?? null,
         difference: text(c?.difference, 200) ?? "",
