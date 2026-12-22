@@ -157,6 +157,8 @@ interface ToolCallOptions {
   schema: Record<string, unknown>;
   maxTokens: number;
   timeoutMs?: number;
+  /** 0 for research steps, so the same idea gets the same searches. */
+  temperature?: number;
 }
 
 // OpenRouter model ids for the models our functions ask for: a main model and a
@@ -201,7 +203,7 @@ export async function aiToolCall<T>(opts: ToolCallOptions): Promise<T> {
   const body = JSON.stringify({
     ...provider.extra,
     max_tokens: opts.maxTokens,
-    temperature: 0.3,
+    temperature: opts.temperature ?? 0.3,
     messages: [
       { role: "system", content: opts.system },
       { role: "user", content: opts.user },

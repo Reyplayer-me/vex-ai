@@ -1,6 +1,6 @@
 // Run with: deno test supabase/functions/_shared/verdict-rules.test.ts
 import { assert, assertEquals, assertThrows } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { buildResult, cleanProducts, founderCurrency, mentions, placeInBand, precheck, priceBacked, scoreIdea, showsPrice } from "./verdict-rules.ts";
+import { buildResult, cleanProducts, founderCurrency, mentions, middleResult, placeInBand, precheck, priceBacked, scoreIdea, showsPrice } from "./verdict-rules.ts";
 
 const sources = [
   { id: "C1", title: "MealPrep Pal - student meal planner", url: "https://mealpreppal.example/", content: "MealPrep Pal plans cheap weekly meals." },
@@ -229,4 +229,15 @@ Deno.test("uses the official site for the link and price, not a lookalike", () =
   ];
   const r = buildResult(raw([{ name: "Fireflies.ai", source_id: "P1", pricing: "$10 a month", pricing_source_id: "P1", difference: "" }]), pages, true, "", [{ name: "Fireflies.ai", host: "fireflies.ai" }]);
   assertEquals([r.competitors[0].url, r.competitors[0].pricing_url], ["https://fireflies.ai/pricing", "https://fireflies.ai/pricing"]);
+});
+
+Deno.test("the middle score wins and keeps the fullest checked competitor list", () => {
+  const vote = (band: string, competitors: unknown[]) => buildResult(raw(competitors, { band, one_liner: band }), invoiceSources, true);
+  const xero = { name: "Xero", source_id: "P1", pricing: "$29 per month", difference: "" };
+  const chaser = { name: "Chaser", source_id: "C1", pricing: "", difference: "" };
+  const r = middleResult([vote("promising", [xero, chaser]), vote("unlikely", []), vote("needs_change", [chaser])]);
+  assertEquals([r.one_liner, r.verdict], ["needs_change", "PIVOT"], "one harsh reading can't make it a KILL");
+  assertEquals(r.competitors.map((c: { name: string }) => c.name), ["Xero", "Chaser"]);
+  assertEquals(middleResult([vote("unlikely", [])]).verdict, "KILL");
+  assertEquals(middleResult([vote("unlikely", []), vote("promising", [])]).one_liner, "promising", "with two, the kinder one");
 });

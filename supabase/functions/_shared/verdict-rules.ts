@@ -252,3 +252,19 @@ export function buildResult(raw: any, sources: SearchResult[], searchOk: boolean
     sources: sources.map(({ id, title, url }) => ({ id, title, url })),
   };
 }
+
+type Result = ReturnType<typeof buildResult>;
+
+/**
+ * The board scores the same evidence several times because one reading can swing by a
+ * point or two. The middle score wins, with its own reasons; the fullest competitor
+ * list (then the most prices) is kept from any of them, since all lists are checked.
+ */
+export function middleResult(results: Result[]): Result {
+  const byScore = [...results].sort((a, b) => a.overall_score - b.overall_score);
+  const middle = byScore[Math.floor(byScore.length / 2)];
+  const priced = (r: Result) => r.competitors.filter((c: { pricing_url: string | null }) => c.pricing_url).length;
+  const fullest = [middle, ...results].reduce((best, r) =>
+    r.competitors.length > best.competitors.length || (r.competitors.length === best.competitors.length && priced(r) > priced(best)) ? r : best);
+  return { ...middle, competitors: fullest.competitors, competitors_status: fullest.competitors_status };
+}

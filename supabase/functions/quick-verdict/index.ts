@@ -6,13 +6,14 @@ import {
   aiToolCall, asData, cleanText, clientIp, corsHeaders, DATA_RULE, fail,
   friendly, getUser, hasAccess, isAdmin, MONEY_RULE, randomToken, salt, type SearchResult, serviceClient, sha256, VexError, webExtract, webSearch,
 } from "../_shared/vex.ts";
-import { buildResult, cleanProducts, mentions, precheck, type Product, showsPrice } from "../_shared/verdict-rules.ts";
+import { buildResult, cleanProducts, mentions, middleResult, precheck, type Product, showsPrice } from "../_shared/verdict-rules.ts";
 import { RUN_LIMITS, runLimitPlan } from "../_shared/run-limits.ts";
 
 const MAX_IDEA = 1500;
 const MAX_AUDIENCE = 200;
 const CACHE_HOURS = 24;
-const PROMPT_VERSION = "v9"; // bump when scoring changes, so cached verdicts aren't reused
+const BOARD_VOTES = 3; // the board scores each idea this many times and the middle score wins
+const PROMPT_VERSION = "v10"; // bump when scoring changes, so cached verdicts aren't reused
 
 
 const SCREEN_SCHEMA = {
@@ -21,11 +22,12 @@ const SCREEN_SCHEMA = {
     status: { type: "string", enum: ["ok", "gibberish", "abusive", "not_an_idea"] },
     short_name: { type: "string", description: "3-8 word neutral description of the product" },
     competitor_query: { type: "string", description: "web search query to find existing products that do this exact job. Name the job itself, e.g. 'software to chase overdue invoices', not the audience's general software such as 'CRM for agencies'" },
+    buyer_query: { type: "string", description: "what the buyer would type to get the result they want, in their own words and different from competitor_query, e.g. 'find shopify app ideas and market gaps tool'" },
     current_tools_query: { type: "string", description: "web search query to find the mainstream software these buyers already use whose built-in features cover part of this job, e.g. 'accounting software with automatic invoice reminders'" },
     known_products: { type: "array", items: { type: "string" }, maxItems: 5, description: "names of real products you know that do this job or part of it: direct rivals first, then mainstream tools with it built in. Leave empty if unsure" },
     regulatory_query: { type: "string", description: "web search query for laws, licences or regulations that could apply" },
   },
-  required: ["status", "short_name", "competitor_query", "current_tools_query", "known_products", "regulatory_query"],
+  required: ["status", "short_name", "competitor_query", "buyer_query", "current_tools_query", "known_products", "regulatory_query"],
 };
 
 const SHORTLIST_SCHEMA = {
@@ -183,6 +185,7 @@ async function findPrices(ideaBlock: string, found: WebResult[], known: string):
       schema: SHORTLIST_SCHEMA,
       maxTokens: 400,
       timeoutMs: 10_000,
+      temperature: 0,
     });
     const products = cleanProducts(picked?.products);
     const pages = await webExtract(
@@ -277,8 +280,9 @@ serve(async (req) => {
             user: ideaBlock,
             toolName: "prepare_research",
             schema: SCREEN_SCHEMA,
-            maxTokens: 400,
+            maxTokens: 500,
             timeoutMs: 15_000,
+            temperature: 0,
           });
           if (screen?.status && screen.status !== "ok") {
             const message =
@@ -294,13 +298,14 @@ serve(async (req) => {
           const known = Array.isArray(screen?.known_products)
             ? screen.known_products.map((n: unknown) => cleanText(n, 60)).filter(Boolean).slice(0, 5).join(", ")
             : "";
-          const [direct, tools, reg] = await Promise.all([
-            webSearch(cleanText(screen?.competitor_query, 200) ?? `${screen?.short_name ?? ""} app competitors`),
-            webSearch(cleanText(screen?.current_tools_query, 200) ?? `${screen?.short_name ?? ""} built-in feature software`, 5),
+          const [direct, wanted, tools, reg] = await Promise.all([
+            webSearch(cleanText(screen?.competitor_query, 200) ?? `${screen?.short_name ?? ""} app competitors`, 8),
+            webSearch(cleanText(screen?.buyer_query, 200) ?? `best ${screen?.short_name ?? ""} tool`, 8),
+            webSearch(cleanText(screen?.current_tools_query, 200) ?? `${screen?.short_name ?? ""} built-in feature software`, 6),
             webSearch(cleanText(screen?.regulatory_query, 200) ?? `${screen?.short_name ?? ""} regulations`, 3),
           ]);
-          const searchOk = direct !== null || tools !== null;
-          const comp = [...(direct ?? []), ...(tools ?? [])].filter((r, i, all) => all.findIndex((x) => x.url === r.url) === i);
+          const searchOk = direct !== null || wanted !== null || tools !== null;
+          const comp = [...(direct ?? []), ...(wanted ?? []), ...(tools ?? [])].filter((r, i, all) => all.findIndex((x) => x.url === r.url) === i);
           const shortlist = searchOk ? await findPrices(ideaBlock, comp, known) : { products: [], pages: [] };
           const sources: SearchResult[] = [
             ...comp.map((r, i) => ({ ...r, id: `C${i + 1}` })),
@@ -312,7 +317,7 @@ serve(async (req) => {
           const evidence = sources.length
             ? sources.map((r) => `[${r.id}] ${asData(r.title)}\nURL: ${r.url}\n${asData(r.content)}`).join("\n\n")
             : "NO SEARCH RESULTS AVAILABLE. Return an empty competitors list.";
-          const raw = await aiToolCall<any>({
+          const vote = () => aiToolCall<any>({
             system: STAGE_RULES[stage] ? `${VERDICT_SYSTEM}\n\n${STAGE_RULES[stage]}` : VERDICT_SYSTEM,
             user: `${ideaBlock}\n<search_results>\n${evidence}\n\nLikely closest products: ${asData(shortlist.products.map((p) => p.name).join(", ")) || "none"}\n</search_results>\n\nGive the board's verdict. In competitors, start with the likely closest products that a result names (up to 3), skipping only those that don't do any part of this job.`,
             toolName: "board_verdict",
@@ -321,8 +326,14 @@ serve(async (req) => {
             timeoutMs: 50_000,
           });
 
+          // One failed or malformed vote is fine; all of them failing is not.
+          const votes = await Promise.allSettled(Array.from({ length: BOARD_VOTES }, async () =>
+            buildResult(await vote(), sources, searchOk, `${idea} ${audience}`, shortlist.products)));
+          const results = votes.flatMap((v) => (v.status === "fulfilled" ? [v.value] : []));
+          if (results.length === 0) throw (votes[0] as PromiseRejectedResult).reason;
+
           sse(controller, "stage", { stage: "checking" });
-          result = buildResult(raw, sources, searchOk, `${idea} ${audience}`, shortlist.products);
+          result = middleResult(results);
           if (searchOk) {
             await db.from("verdict_cache").upsert({ input_hash: inputHash, result, created_at: new Date().toISOString() });
           }
