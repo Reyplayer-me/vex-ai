@@ -1,6 +1,6 @@
 // Run with: deno test supabase/functions/_shared/verdict-rules.test.ts
 import { assert, assertEquals, assertThrows } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { buildResult, placeInBand, precheck, scoreIdea } from "./verdict-rules.ts";
+import { buildResult, cleanProducts, founderCurrency, placeInBand, precheck, priceBacked, scoreIdea, showsPrice } from "./verdict-rules.ts";
 
 const sources = [
   { id: "C1", title: "MealPrep Pal - student meal planner", url: "https://mealpreppal.example/", content: "MealPrep Pal plans cheap weekly meals." },
@@ -129,4 +129,76 @@ Deno.test("precheck rejects empty, too-short and gibberish input, accepts a real
   assert(precheck("!!!! ???? #### $$$$ %%%% ^^^^ &&&& ****") !== null);
   assert(precheck("aaaaaaaaaaaaaaaaaaaaaaaa bbb ccc") !== null);
   assertEquals(precheck("An app that plans cheap weekly meals for students."), null);
+});
+
+// FollowDesk, 22 Dec 2026: rivals named in one list page were dropped, and prices went missing.
+const invoiceSources = [
+  { id: "C1", title: "Best invoice reminder tools", url: "https://reviews.example/best", content: "Chaser, Xero and QuickBooks all send automatic invoice reminders." },
+  { id: "P1", title: "Xero pricing page", url: "https://www.xero.com/pricing", content: "Xero Starter $29 per month. Standard $46 per month." },
+];
+
+Deno.test("keeps several competitors from one page and links to a product's own site", () => {
+  const r = buildResult(
+    raw([
+      { name: "Xero", source_id: "C1", pricing: "$29 per month", pricing_source_id: "P1", difference: "Reminders built in." },
+      { name: "QuickBooks", source_id: "C1", pricing: "Pricing not found", difference: "Reminders built in." },
+      { name: "Chaser", source_id: "C1", pricing: "$50/month", pricing_source_id: "P1", difference: "x" },
+      { name: "xero", source_id: "P1", pricing: "$46 per month", difference: "repeat" },
+    ]),
+    invoiceSources,
+    true,
+  );
+  assertEquals(r.competitors.map((c: { name: string }) => c.name), ["Xero", "QuickBooks", "Chaser"]);
+  assertEquals(r.competitors[0].url, "https://www.xero.com/pricing");
+  assertEquals(r.competitors[0].pricing, "$29 per month");
+  assertEquals(r.competitors[1].url, "https://reviews.example/best");
+  assertEquals(r.competitors[2].pricing, "Pricing not found in search results", "another product's page can't back a price");
+});
+
+Deno.test("a price needs every figure and the currency in its source", () => {
+  const xero = invoiceSources[1];
+  assert(priceBacked("$29 - $46/month", "Xero", xero));
+  assert(!priceBacked("$39/month", "Xero", xero), "wrong figure");
+  assert(!priceBacked("£29/month", "Xero", xero), "wrong currency");
+  assert(!priceBacked("Free", "Xero", xero), "no free plan on the page");
+  assert(!priceBacked("Pricing not found", "Xero", xero));
+  assert(showsPrice("from 9 EUR a month") && showsPrice("£9") && !showsPrice("Contact us for 24 hour support"));
+});
+
+Deno.test("finds the price in the competitor's own source when no pricing source is named", () => {
+  const r = buildResult(raw([{ name: "Xero", source_id: "P1", pricing: "$29 per month", difference: "x" }]), invoiceSources, true);
+  assertEquals([r.competitors[0].pricing, r.competitors[0].pricing_url], ["$29 per month", "https://www.xero.com/pricing"]);
+});
+
+// AI meeting stand-in, 22 Dec 2026: "9 pounds per meeting" came back as "$9/meeting".
+Deno.test("keeps the founder's currency without touching competitor prices", () => {
+  const seen = [{ content: "Meetsh costs $9.99 a month. Others charge $15 a month." }];
+  const fix = founderCurrency("First meeting free, then 9 pounds per meeting.", seen);
+  assertEquals(fix("The $9/meeting price is high next to $15/month or $9.99."), "The £9/meeting price is high next to $15/month or $9.99.");
+  assertEquals(founderCurrency("It costs £1,200 or €30.", seen)("$1,200 and $30"), "£1,200 and €30");
+  assertEquals(founderCurrency("A £15 plan", seen)("$15 a month"), "$15 a month", "a source shows $15, so leave it");
+  assertEquals(founderCurrency("A $9 plan", seen)("$9 a month"), "$9 a month");
+  const r = buildResult(raw([], { top_risks: ["$9 per meeting is high", "b", "c"] }), seen.map((s) => ({ ...s, id: "C1", title: "", url: "https://a.example" })), true, "then 9 pounds per meeting");
+  assertEquals(r.top_risks[0], "£9 per meeting is high");
+});
+
+Deno.test("cleans the shortlist: bare domains, no repeats, at most four", () => {
+  assertEquals(
+    cleanProducts([
+      { name: "Xero", domain: "https://www.xero.com/us/pricing" },
+      { name: "XERO", domain: "xero.com" },
+      { name: "Odd", domain: "localhost:8080" },
+      { name: "IP", domain: "127.0.0.1" },
+      { name: "", domain: "a.com" },
+      { name: "B", domain: "b.io" },
+      { name: "C", domain: "c.io" },
+    ]),
+    [{ name: "Xero", host: "xero.com" }, { name: "Odd", host: "" }, { name: "IP", host: "" }, { name: "B", host: "b.io" }],
+  );
+  assertEquals(cleanProducts("nope"), []);
+});
+
+Deno.test("never returns more than 3 competitors, the most the site accepts", () => {
+  const list = ["Chaser", "Xero", "QuickBooks", "Starter"].map((name) => ({ name, source_id: name === "Starter" ? "P1" : "C1", pricing: "", difference: "" }));
+  assertEquals(buildResult(raw(list), invoiceSources, true).competitors.length, 3);
 });

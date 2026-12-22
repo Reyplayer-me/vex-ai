@@ -6,7 +6,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- request bodies and AI output are untyped JSON; every field is checked before use */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import {
-  aiToolCall, asData, cleanList, cleanText, clientIp, corsHeaders, DATA_RULE, fail, getUser, json, salt, serviceClient, sha256, VexError,
+  aiToolCall, asData, cleanList, cleanText, clientIp, corsHeaders, DATA_RULE, fail, getUser, json, MONEY_RULE, salt, serviceClient, sha256, VexError,
 } from "../_shared/vex.ts";
 
 const DAILY_FULL_REPORTS = 3;
@@ -125,7 +125,8 @@ const LAUNCH_SCHEMA = {
   required: ["first_user_persona", "growth_channel", "week_1_target", "month_1_target", "metric_to_watch"],
 };
 
-const TONE = `Tone: direct and human. Specific to this idea. No hype, no invented statistics or market sizes, no promise of success. Targets are goals for the founder to aim at, phrased as goals (e.g. "Talk to 10 ..."), not predictions.`;
+const TONE = `Tone: direct and human. Specific to this idea. No hype, no invented statistics or market sizes, no promise of success. Targets are goals for the founder to aim at, phrased as goals (e.g. "Talk to 10 ..."), not predictions.
+${MONEY_RULE}`;
 
 type Stage = "idea" | "building" | "live";
 const STAGES: Stage[] = ["idea", "building", "live"];

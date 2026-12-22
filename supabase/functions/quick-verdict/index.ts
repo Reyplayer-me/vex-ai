@@ -4,15 +4,15 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import {
   aiToolCall, asData, cleanText, clientIp, corsHeaders, DATA_RULE, fail,
-  friendly, getUser, hasAccess, isAdmin, randomToken, salt, type SearchResult, serviceClient, sha256, VexError, webSearch,
+  friendly, getUser, hasAccess, isAdmin, MONEY_RULE, randomToken, salt, type SearchResult, serviceClient, sha256, VexError, webExtract, webSearch,
 } from "../_shared/vex.ts";
-import { buildResult, precheck } from "../_shared/verdict-rules.ts";
+import { buildResult, cleanProducts, mentions, precheck, showsPrice } from "../_shared/verdict-rules.ts";
 import { RUN_LIMITS, runLimitPlan } from "../_shared/run-limits.ts";
 
 const MAX_IDEA = 1500;
 const MAX_AUDIENCE = 200;
 const CACHE_HOURS = 24;
-const PROMPT_VERSION = "v6"; // bump when scoring changes, so cached verdicts aren't reused
+const PROMPT_VERSION = "v7"; // bump when scoring changes, so cached verdicts aren't reused
 
 
 const SCREEN_SCHEMA = {
@@ -21,10 +21,30 @@ const SCREEN_SCHEMA = {
     status: { type: "string", enum: ["ok", "gibberish", "abusive", "not_an_idea"] },
     short_name: { type: "string", description: "3-8 word neutral description of the product" },
     competitor_query: { type: "string", description: "web search query to find existing products that do this" },
-    pricing_query: { type: "string", description: "web search query to find what those products charge" },
+    current_tools_query: { type: "string", description: "web search query to find the mainstream software these buyers already use whose built-in features cover part of this job, e.g. 'accounting software with automatic invoice reminders'" },
+    known_products: { type: "array", items: { type: "string" }, maxItems: 5, description: "names of real products you know that do this job or part of it: direct rivals first, then mainstream tools with it built in. Leave empty if unsure" },
     regulatory_query: { type: "string", description: "web search query for laws, licences or regulations that could apply" },
   },
-  required: ["status", "short_name", "competitor_query", "pricing_query", "regulatory_query"],
+  required: ["status", "short_name", "competitor_query", "current_tools_query", "known_products", "regulatory_query"],
+};
+
+const SHORTLIST_SCHEMA = {
+  type: "object",
+  properties: {
+    products: {
+      type: "array",
+      maxItems: 4,
+      items: {
+        type: "object",
+        properties: {
+          name: { type: "string", description: "product name only" },
+          domain: { type: "string", description: "the product's own website, e.g. example.com; empty if unsure" },
+        },
+        required: ["name", "domain"],
+      },
+    },
+  },
+  required: ["products"],
 };
 
 const VERDICT_SCHEMA = {
@@ -58,7 +78,7 @@ const VERDICT_SCHEMA = {
         properties: {
           name: { type: "string" },
           source_id: { type: "string", description: "id of the search result that shows this product, e.g. C2" },
-          pricing: { type: "string", description: "price as stated in the search results, or 'Pricing not found'" },
+          pricing: { type: "string", description: "price copied exactly as the source shows it (same figures and currency), or 'Pricing not found'" },
           pricing_source_id: { type: "string", description: "id of the result the price comes from, or empty" },
           difference: { type: "string" },
         },
@@ -86,9 +106,12 @@ HOW TO THINK ABOUT AN IDEA (like an experienced startup advisor, before you scor
 - Be decisive. When the evidence points clearly one way, score it clearly that way, high or low.
 
 ${DATA_RULE}
+${MONEY_RULE}
 
 EVIDENCE RULES:
 - Competitors may ONLY come from <search_results>. Use the result id (e.g. C2) as source_id. Only name a product if that result clearly is that product or describes it. Never invent a company, URL or price.
+- List the closest alternatives, up to 3: direct rivals doing the same job for the same buyer, plus the mainstream tools these buyers already use that have part of this job built in. If a result shows such a built-in feature, give one of the 3 places to that tool and say in "difference" what it already covers.
+- P results are pricing pages and pricing searches. Look there for each competitor's price before writing "Pricing not found".
 - Pricing must be stated in a search result; give its id as pricing_source_id. Otherwise write "Pricing not found".
 - If there are no usable results, return an empty competitors list.
 - Regulatory flags should reflect the regulatory search results or widely known law for the domain. Return an empty list if nothing applies.
@@ -137,6 +160,47 @@ function normalise(text: string) {
 
 function sse(controller: ReadableStreamDefaultController, event: string, data: unknown) {
   controller.enqueue(new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+}
+
+type WebResult = Omit<SearchResult, "id">;
+
+/**
+ * Picks the closest real products from the search results, then reads their own pricing
+ * pages. Falls back to a search for up to two whose page shows no price. The AI's own
+ * product knowledge only decides where to look; buildResult still needs a source.
+ * Never throws: a verdict without prices is better than no verdict.
+ */
+async function findPrices(ideaBlock: string, found: WebResult[], known: string): Promise<WebResult[]> {
+  try {
+    const list = found.map((r) => `${asData(r.title)}\nURL: ${r.url}\n${asData(r.content)}`).join("\n\n");
+    const picked = await aiToolCall<any>({
+      model: "google/gemini-2.5-flash-lite",
+      system: `You shortlist the products a founder's idea really competes with.\n${DATA_RULE}\nPick up to 4 real software products or services, closest first: those doing the same job for the same buyer, then at least one mainstream tool these buyers already use that has part of this job built in, if one exists. Use the search results and the possible products. Skip blogs, review sites, directories and agencies. Give the product's own website, never the page that mentions it.`,
+      user: `${ideaBlock}\n<search_results>\n${list}\n\nPossible products: ${asData(known) || "none"}\n</search_results>`,
+      toolName: "shortlist_products",
+      schema: SHORTLIST_SCHEMA,
+      maxTokens: 400,
+      timeoutMs: 10_000,
+    });
+    const products = cleanProducts(picked?.products);
+    const pages = await webExtract(
+      products.filter((p) => p.host).map((p) => `https://${p.host}/pricing`),
+      "plans and prices per month, free plan, main features",
+    );
+    const priced: WebResult[] = [];
+    const missing: string[] = [];
+    for (const p of products) {
+      const page = p.host ? pages.find((r) => new URL(r.url).hostname.replace(/^www\./, "").endsWith(p.host)) : undefined;
+      if (page && mentions(p.name, page)) priced.push({ title: `${p.name} pricing page`, url: page.url, content: page.content });
+      if (!page || !showsPrice(page.content)) missing.push(p.name);
+    }
+    const searches = await Promise.all(missing.slice(0, 2).map((name) => webSearch(`${name} pricing plans cost per month`, 3)));
+    searches.forEach((results, i) => priced.push(...(results ?? []).filter((r) => mentions(missing[i], r))));
+    return priced.filter((r, i, all) => all.findIndex((x) => x.url === r.url) === i);
+  } catch (err) {
+    console.error("quick-verdict: price lookup failed", err instanceof VexError ? err.detail : err instanceof Error ? err.name : err);
+    return [];
+  }
 }
 
 serve(async (req) => {
@@ -225,15 +289,20 @@ serve(async (req) => {
           }
 
           sse(controller, "stage", { stage: "searching" });
-          const [comp, price, reg] = await Promise.all([
+          const known = Array.isArray(screen?.known_products)
+            ? screen.known_products.map((n: unknown) => cleanText(n, 60)).filter(Boolean).slice(0, 5).join(", ")
+            : "";
+          const [direct, tools, reg] = await Promise.all([
             webSearch(cleanText(screen?.competitor_query, 200) ?? `${screen?.short_name ?? ""} app competitors`),
-            webSearch(cleanText(screen?.pricing_query, 200) ?? `${screen?.short_name ?? ""} pricing`, 4),
+            webSearch(cleanText(screen?.current_tools_query, 200) ?? `${screen?.short_name ?? ""} built-in feature software`, 5),
             webSearch(cleanText(screen?.regulatory_query, 200) ?? `${screen?.short_name ?? ""} regulations`, 3),
           ]);
-          const searchOk = comp !== null;
+          const searchOk = direct !== null || tools !== null;
+          const comp = [...(direct ?? []), ...(tools ?? [])].filter((r, i, all) => all.findIndex((x) => x.url === r.url) === i);
+          const price = searchOk ? await findPrices(ideaBlock, comp, known) : [];
           const sources: SearchResult[] = [
-            ...(comp ?? []).map((r, i) => ({ ...r, id: `C${i + 1}` })),
-            ...(price ?? []).map((r, i) => ({ ...r, id: `P${i + 1}` })),
+            ...comp.map((r, i) => ({ ...r, id: `C${i + 1}` })),
+            ...price.map((r, i) => ({ ...r, id: `P${i + 1}` })),
             ...(reg ?? []).map((r, i) => ({ ...r, id: `R${i + 1}` })),
           ];
           sse(controller, "stage", { stage: "board", sources: sources.length, searchOk });
@@ -251,7 +320,7 @@ serve(async (req) => {
           });
 
           sse(controller, "stage", { stage: "checking" });
-          result = buildResult(raw, sources, searchOk);
+          result = buildResult(raw, sources, searchOk, `${idea} ${audience}`);
           if (searchOk) {
             await db.from("verdict_cache").upsert({ input_hash: inputHash, result, created_at: new Date().toISOString() });
           }

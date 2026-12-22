@@ -1,5 +1,6 @@
 // Pure rules for the free verdict, kept separate so they can be unit-tested:
-// input pre-checks and the evidence rule (competitors must come from search results).
+// input pre-checks, the evidence rule (competitors and prices must come from search
+// results) and keeping the founder's own prices in the founder's currency.
 /* eslint-disable @typescript-eslint/no-explicit-any -- AI output is untyped JSON; every field is checked before use */
 import { clampScore, cleanList, cleanText, friendly, type SearchResult, VexError } from "./vex.ts";
 
@@ -87,7 +88,89 @@ export function scoreIdea(overall: number, scores: Scores, fatalFlaw: string | n
   return { overall: score, verdict };
 }
 
-export function buildResult(raw: any, sources: SearchResult[], searchOk: boolean) {
+export interface Product {
+  name: string;
+  host: string;
+}
+
+const squash = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
+
+/** True when the text or URL of a result really mentions this product. */
+export function mentions(name: string, source: Pick<SearchResult, "url" | "content"> & { title?: string }) {
+  const token = squash(name);
+  return token.length >= 2 && squash(`${source.title ?? ""} ${source.content} ${source.url}`).includes(token);
+}
+
+/** Cleans the AI's shortlist: real-looking domains only, no duplicates. */
+export function cleanProducts(value: unknown, max = 4): Product[] {
+  const seen = new Set<string>();
+  const out: Product[] = [];
+  for (const p of Array.isArray(value) ? value : []) {
+    const name = cleanText(p?.name, 60);
+    const host = String(p?.domain ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split(/[/?#]/)[0];
+    if (!name || seen.has(squash(name))) continue;
+    seen.add(squash(name));
+    out.push({ name, host: /^([a-z0-9-]+\.)+[a-z]{2,24}$/.test(host) ? host : "" });
+    if (out.length === max) break;
+  }
+  return out;
+}
+
+const MONEY = /(?:[$£€₹¥]|\b(?:usd|gbp|eur|inr|aud|cad)\b)\s?\d|\d\s?(?:[€£₹]|(?:usd|gbp|eur|inr|aud|cad)\b)/i;
+export const showsPrice = (text: string) => MONEY.test(text);
+
+const numbers = (text: string) =>
+  (text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => String(Number(n.replace(/,/g, ""))));
+
+/** A price counts only when the source is about this product and shows every figure in it. */
+export function priceBacked(price: string, name: string, source: SearchResult) {
+  if (!mentions(name, source)) return false;
+  const figures = numbers(price);
+  if (figures.length === 0) return /\bfree\b/i.test(price) && /\bfree\b/i.test(source.content);
+  const shown = new Set(numbers(source.content));
+  const symbols: string[] = price.match(/[$£€₹¥]/g) ?? [];
+  return figures.every((n) => shown.has(n)) && symbols.every((s) => source.content.includes(s));
+}
+
+const CURRENCIES = [
+  { symbol: "£", words: "pounds?(?: sterling)?|gbp|quid" },
+  { symbol: "€", words: "euros?|eur" },
+  { symbol: "₹", words: "rupees?|inr|rs\\.?" },
+];
+const AMOUNT = "(\\d[\\d,]*(?:\\.\\d+)?)";
+
+/**
+ * The model sometimes writes the founder's £9 as $9. Returns a function that puts the
+ * founder's currency back, only for amounts the founder gave and no source shows in dollars.
+ */
+export function founderCurrency(idea: string, sources: Pick<SearchResult, "content">[]) {
+  const dollars = (text: string) => new Set([...text.matchAll(new RegExp(`\\$\\s?${AMOUNT}`, "g"))].map((m) => numbers(m[1])[0]));
+  const taken = dollars(`${idea} ${sources.map((s) => s.content).join(" ")}`);
+  const own = new Map<string, string>();
+  for (const { symbol, words } of CURRENCIES) {
+    const patterns = [
+      new RegExp(`(?:${symbol}|\\b(?:${words})\\s)\\s?${AMOUNT}`, "gi"),
+      new RegExp(`${AMOUNT}\\s?(?:${symbol}|(?:${words})(?![\\p{L}]))`, "giu"),
+    ];
+    for (const re of patterns) {
+      for (const m of idea.matchAll(re)) {
+        const n = numbers(m[1])[0];
+        if (!taken.has(n)) own.set(n, symbol);
+      }
+    }
+  }
+  if (own.size === 0) return (text: string) => text;
+  return (text: string) =>
+    text.replace(new RegExp(`\\$\\s?${AMOUNT}`, "g"), (all, amount) => {
+      const symbol = own.get(numbers(amount)[0]);
+      return symbol ? `${symbol}${amount}` : all;
+    });
+}
+
+const NO_PRICE = "Pricing not found in search results";
+
+export function buildResult(raw: any, sources: SearchResult[], searchOk: boolean, idea = "") {
   const s = raw?.scores ?? {};
   const scores = {
     problem_clarity: clampScore(s.problem_clarity),
@@ -95,41 +178,45 @@ export function buildResult(raw: any, sources: SearchResult[], searchOk: boolean
     execution_difficulty: clampScore(s.execution_difficulty),
     differentiation: clampScore(s.differentiation),
   };
-  const oneLiner = cleanText(raw?.one_liner, 200);
-  const risks = cleanList(raw?.top_risks, 3, 300);
-  const killer = cleanText(raw?.killer_question, 300);
+  const money = founderCurrency(idea, sources);
+  const text = (v: unknown, max: number) => {
+    const t = cleanText(v, max);
+    return t && money(t);
+  };
+  const oneLiner = text(raw?.one_liner, 200);
+  const risks = cleanList(raw?.top_risks, 3, 300).map(money);
+  const killer = text(raw?.killer_question, 300);
   if (Object.values(scores).some((v) => v === null) || !oneLiner || risks.length < 3 || !killer) {
     throw new VexError("internal", "verdict failed validation");
   }
-  const fatalFlaw = cleanText(raw?.fatal_flaw, 300);
+  const fatalFlaw = text(raw?.fatal_flaw, 300);
   const { overall, verdict } = scoreIdea(placeInBand(raw?.band, scores as Scores), scores as Scores, fatalFlaw);
 
   const byId = new Map(sources.map((r) => [r.id, r]));
-  const seenHosts = new Set<string>();
+  const seenNames = new Set<string>();
   const competitors = (Array.isArray(raw?.competitors) ? raw.competitors : [])
     .map((c: any) => {
       const src = byId.get(String(c?.source_id ?? "").trim());
       const name = cleanText(c?.name, 80);
       if (!src || !name) return null;
       // The product must actually appear in the result it cites.
-      const haystack = `${src.title} ${src.content} ${src.url}`.toLowerCase();
-      const token = name.toLowerCase().replace(/[^a-z0-9]/g, "");
-      if (token.length < 2 || !haystack.replace(/[^a-z0-9]/g, "").includes(token)) return null;
-      const host = new URL(src.url).hostname.replace(/^www\./, "");
-      if (seenHosts.has(host)) return null;
-      seenHosts.add(host);
-      const priceSrc = byId.get(String(c?.pricing_source_id ?? "").trim());
-      const pricing = priceSrc ? cleanText(c?.pricing, 120) ?? "Pricing not found" : "Pricing not found in search results";
+      // Several products can share one source (a "best tools" page), so repeats are judged by name.
+      if (!mentions(name, src) || seenNames.has(squash(name))) return null;
+      seenNames.add(squash(name));
+      // Link to the product's own site when we have it, not to a list that names it.
+      const ownSite = [src, ...sources].find((r) => mentions(name, r) && squash(hostOf(r.url)).startsWith(squash(name)));
+      const price = cleanText(c?.pricing, 120) ?? "";
+      const priceSrc = [byId.get(String(c?.pricing_source_id ?? "").trim()), src].find((r) => r && priceBacked(price, name, r));
       return {
         name,
-        url: src.url,
-        pricing,
+        url: (ownSite ?? src).url,
+        pricing: priceSrc ? price : NO_PRICE,
         pricing_url: priceSrc?.url ?? null,
-        difference: cleanText(c?.difference, 200) ?? "",
+        difference: text(c?.difference, 200) ?? "",
       };
     })
     .filter(Boolean)
-    .slice(0, 3);
+    .slice(0, 3); // the site refuses a verdict with more than 3
 
   let confidence: Confidence = ["low", "medium", "high"].includes(raw?.confidence) ? raw.confidence : "low";
   if (!searchOk) confidence = "low";
@@ -143,12 +230,12 @@ export function buildResult(raw: any, sources: SearchResult[], searchOk: boolean
     top_risks: risks,
     killer_question: killer,
     fatal_flaw: fatalFlaw,
-    case_for: cleanText(raw?.case_for, 400) ?? "",
-    case_against: cleanText(raw?.case_against, 400) ?? "",
+    case_for: text(raw?.case_for, 400) ?? "",
+    case_against: text(raw?.case_against, 400) ?? "",
     competitors,
     competitors_status: !searchOk ? "unverified" : competitors.length ? "verified" : "none_found",
     regulatory_flags: cleanList(raw?.regulatory_flags, 4, 240),
-    what_would_change_my_mind: cleanText(raw?.what_would_change_my_mind, 400) ?? "",
+    what_would_change_my_mind: text(raw?.what_would_change_my_mind, 400) ?? "",
     confidence,
     sources: sources.map(({ id, title, url }) => ({ id, title, url })),
   };
