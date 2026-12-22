@@ -99,7 +99,11 @@ const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 /** True when the text or URL of a result really mentions this product. */
 export function mentions(name: string, source: Pick<SearchResult, "url" | "content"> & { title?: string }) {
   const token = squash(name);
-  return token.length >= 2 && squash(`${source.title ?? ""} ${source.content} ${source.url}`).includes(token);
+  if (token.length < 2) return false;
+  const words = `${source.title ?? ""} ${source.content} ${source.url}`;
+  if (token.length >= 5) return squash(words).includes(token);
+  // Short names need a whole word, so "Ada" doesn't match "Canada".
+  return words.toLowerCase().split(/[^\p{L}\p{N}]+/u).includes(token);
 }
 
 /** Cleans the AI's shortlist: real-looking domains only, no duplicates. */
@@ -196,17 +200,19 @@ export function buildResult(raw: any, sources: SearchResult[], searchOk: boolean
   const seenNames = new Set<string>();
   const competitors = (Array.isArray(raw?.competitors) ? raw.competitors : [])
     .map((c: any) => {
-      const src = byId.get(String(c?.source_id ?? "").trim());
-      const name = cleanText(c?.name, 80);
-      if (!src || !name) return null;
-      // The product must actually appear in the result it cites.
+      const name = cleanText(c?.name, 80)?.replace(/\s*\(.*?\)/g, "").trim();
+      if (!name) return null;
+      // The product must really appear in a search result: the one it cites, or, when the
+      // board cites the wrong one, any other result that names it.
+      const src = [byId.get(String(c?.source_id ?? "").trim()), ...sources].find((r) => r && mentions(name, r));
+      if (!src) return null;
       // Several products can share one source (a "best tools" page), so repeats are judged by name.
-      if (!mentions(name, src) || seenNames.has(squash(name))) return null;
+      if (seenNames.has(squash(name))) return null;
       seenNames.add(squash(name));
       // Link to the product's own site when we have it, not to a list that names it.
       const ownSite = [src, ...sources].find((r) => mentions(name, r) && squash(hostOf(r.url)).startsWith(squash(name)));
       const price = cleanText(c?.pricing, 120) ?? "";
-      const priceSrc = [byId.get(String(c?.pricing_source_id ?? "").trim()), src].find((r) => r && priceBacked(price, name, r));
+      const priceSrc = [byId.get(String(c?.pricing_source_id ?? "").trim()), src, ...sources.filter((r) => r.id.startsWith("P"))].find((r) => r && priceBacked(price, name, r));
       return {
         name,
         url: (ownSite ?? src).url,

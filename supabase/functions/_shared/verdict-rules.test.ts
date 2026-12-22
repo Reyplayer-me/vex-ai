@@ -1,6 +1,6 @@
 // Run with: deno test supabase/functions/_shared/verdict-rules.test.ts
 import { assert, assertEquals, assertThrows } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { buildResult, cleanProducts, founderCurrency, placeInBand, precheck, priceBacked, scoreIdea, showsPrice } from "./verdict-rules.ts";
+import { buildResult, cleanProducts, founderCurrency, mentions, placeInBand, precheck, priceBacked, scoreIdea, showsPrice } from "./verdict-rules.ts";
 
 const sources = [
   { id: "C1", title: "MealPrep Pal - student meal planner", url: "https://mealpreppal.example/", content: "MealPrep Pal plans cheap weekly meals." },
@@ -201,4 +201,19 @@ Deno.test("cleans the shortlist: bare domains, no repeats, at most four", () => 
 Deno.test("never returns more than 3 competitors, the most the site accepts", () => {
   const list = ["Chaser", "Xero", "QuickBooks", "Starter"].map((name) => ({ name, source_id: name === "Starter" ? "P1" : "C1", pricing: "", difference: "" }));
   assertEquals(buildResult(raw(list), invoiceSources, true).competitors.length, 3);
+});
+
+Deno.test("a real product cited to the wrong result is kept, an invented one is not", () => {
+  const list = [
+    { name: "Xero (accounting)", source_id: "C9", pricing: "$29 per month", pricing_source_id: "C1", difference: "" },
+    { name: "Nowhere App", source_id: "C1", pricing: "", difference: "" },
+  ];
+  const r = buildResult(raw(list), invoiceSources, true);
+  assertEquals(r.competitors.map((c: { name: string; pricing: string }) => [c.name, c.pricing]), [["Xero", "$29 per month"]]);
+});
+
+Deno.test("short product names must match a whole word", () => {
+  const page = (content: string) => ({ url: "https://news.example", content });
+  assert(!mentions("Ada", page("Based in Canada")));
+  assert(mentions("Ada", page("Ada answers support chats")));
 });
