@@ -46,6 +46,10 @@ class CredentialScanningTests(unittest.TestCase):
         content = (ROOT / ".env").read_text()
         self.assertEqual(self.scan(".env", content), 0)
 
+    def test_other_api_key_blocks_even_in_public_env_field(self):
+        # Only the exact public key is allowed, not anything else in the same field.
+        self.assertEqual(self.scan(".env", 'VITE_SUPABASE_PUBLISHABLE_KEY="sb_secret_' + "q7Zk2Vx9Lm4Tn8Rw3Yb6Hd" + '"'), 1)
+
     def test_clean_code_passes(self):
         self.assertEqual(self.scan("src/clean.ts", "export const enabled = true;"), 0)
 
