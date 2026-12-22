@@ -1,6 +1,6 @@
 // Run with: deno test supabase/functions/_shared/verdict-rules.test.ts
 import { assert, assertEquals, assertThrows } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { buildResult, cleanProducts, founderCurrency, mentions, middleResult, placeInBand, precheck, priceBacked, scoreIdea, showsPrice } from "./verdict-rules.ts";
+import { buildResult, cleanProducts, combineVotes, founderCurrency, mentions, placeInBand, precheck, priceBacked, scoreIdea, showsPrice } from "./verdict-rules.ts";
 
 const sources = [
   { id: "C1", title: "MealPrep Pal - student meal planner", url: "https://mealpreppal.example/", content: "MealPrep Pal plans cheap weekly meals." },
@@ -231,13 +231,25 @@ Deno.test("uses the official site for the link and price, not a lookalike", () =
   assertEquals([r.competitors[0].url, r.competitors[0].pricing_url], ["https://fireflies.ai/pricing", "https://fireflies.ai/pricing"]);
 });
 
-Deno.test("the middle score wins and keeps the fullest checked competitor list", () => {
-  const vote = (band: string, competitors: unknown[]) => buildResult(raw(competitors, { band, one_liner: band }), invoiceSources, true);
+Deno.test("a split board averages, KILL needs every vote and PROCEED needs most", () => {
+  const vote = (overall_score: number, competitors: unknown[] = []) => ({
+    ...buildResult(raw(competitors, { one_liner: `said at ${overall_score}` }), invoiceSources, true),
+    overall_score,
+    verdict: (overall_score >= 6.5 ? "PROCEED" : overall_score < 4 ? "KILL" : "PIVOT") as "PROCEED" | "PIVOT" | "KILL",
+  });
+  const outcome = (...scores: number[]) => {
+    const r = combineVotes(scores.map((n) => vote(n)));
+    return [r.verdict, r.overall_score, r.one_liner];
+  };
+  // The meeting stand-in, 22 Dec 2026: 4.9, 3.0 and 3.2 on the same evidence.
+  assertEquals(outcome(3, 4.9, 3.2), ["PIVOT", 4, "said at 4.9"], "words come from a vote with the same verdict");
+  assertEquals(outcome(3, 2.8, 3.2), ["KILL", 3, "said at 3"]);
+  assertEquals(outcome(6.4, 6.4, 8.4), ["PIVOT", 6.4, "said at 6.4"], "one keen vote isn't enough");
+  assertEquals(outcome(7, 7.4, 6.2), ["PROCEED", 6.9, "said at 7"]);
+  assertEquals(outcome(5.1), ["PIVOT", 5.1, "said at 5.1"], "works when only one vote came back");
   const xero = { name: "Xero", source_id: "P1", pricing: "$29 per month", difference: "" };
   const chaser = { name: "Chaser", source_id: "C1", pricing: "", difference: "" };
-  const r = middleResult([vote("promising", [xero, chaser]), vote("unlikely", []), vote("needs_change", [chaser])]);
-  assertEquals([r.one_liner, r.verdict], ["needs_change", "PIVOT"], "one harsh reading can't make it a KILL");
+  const r = combineVotes([vote(5), vote(4.8, [chaser]), vote(5.2, [xero, chaser])]);
   assertEquals(r.competitors.map((c: { name: string }) => c.name), ["Xero", "Chaser"]);
-  assertEquals(middleResult([vote("unlikely", [])]).verdict, "KILL");
-  assertEquals(middleResult([vote("unlikely", []), vote("promising", [])]).one_liner, "promising", "with two, the kinder one");
+  assertEquals(r.vote_scores, [5, 4.8, 5.2]);
 });

@@ -6,14 +6,14 @@ import {
   aiToolCall, asData, cleanText, clientIp, corsHeaders, DATA_RULE, fail,
   friendly, getUser, hasAccess, isAdmin, MONEY_RULE, randomToken, salt, type SearchResult, serviceClient, sha256, VexError, webExtract, webSearch,
 } from "../_shared/vex.ts";
-import { buildResult, cleanProducts, mentions, middleResult, precheck, type Product, showsPrice } from "../_shared/verdict-rules.ts";
+import { buildResult, cleanProducts, combineVotes, mentions, precheck, type Product, showsPrice } from "../_shared/verdict-rules.ts";
 import { RUN_LIMITS, runLimitPlan } from "../_shared/run-limits.ts";
 
 const MAX_IDEA = 1500;
 const MAX_AUDIENCE = 200;
 const CACHE_HOURS = 24;
-const BOARD_VOTES = 3; // the board scores each idea this many times and the middle score wins
-const PROMPT_VERSION = "v10"; // bump when scoring changes, so cached verdicts aren't reused
+const BOARD_VOTES = 3; // the board scores each idea this many times; see combineVotes
+const PROMPT_VERSION = "v11"; // bump when scoring changes, so cached verdicts aren't reused
 
 
 const SCREEN_SCHEMA = {
@@ -324,6 +324,7 @@ serve(async (req) => {
             schema: VERDICT_SCHEMA,
             maxTokens: 3000,
             timeoutMs: 50_000,
+            temperature: 0.7, // independent readings, so averaging them means something
           });
 
           // One failed or malformed vote is fine; all of them failing is not.
@@ -333,7 +334,7 @@ serve(async (req) => {
           if (results.length === 0) throw (votes[0] as PromiseRejectedResult).reason;
 
           sse(controller, "stage", { stage: "checking" });
-          result = middleResult(results);
+          result = combineVotes(results);
           if (searchOk) {
             await db.from("verdict_cache").upsert({ input_hash: inputHash, result, created_at: new Date().toISOString() });
           }

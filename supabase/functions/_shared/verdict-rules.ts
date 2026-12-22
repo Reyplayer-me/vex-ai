@@ -84,8 +84,7 @@ export function scoreIdea(overall: number, scores: Scores, fatalFlaw: string | n
   if (strong.filter(Boolean).length < 3) score = Math.min(score, NO_PROCEED_CAP);
   if (fatalFlaw) score = Math.min(score, FATAL_CAP);
   score = Math.round(score * 10) / 10;
-  const verdict: Verdict = score >= PROCEED_AT ? "PROCEED" : score < KILL_BELOW ? "KILL" : "PIVOT";
-  return { overall: score, verdict };
+  return { overall: score, verdict: verdictFor(score) };
 }
 
 export interface Product {
@@ -255,16 +254,35 @@ export function buildResult(raw: any, sources: SearchResult[], searchOk: boolean
 
 type Result = ReturnType<typeof buildResult>;
 
+const verdictFor = (score: number): Verdict => (score >= PROCEED_AT ? "PROCEED" : score < KILL_BELOW ? "KILL" : "PIVOT");
+
 /**
- * The board scores the same evidence several times because one reading can swing by a
- * point or two. The middle score wins, with its own reasons; the fullest competitor
- * list (then the most prices) is kept from any of them, since all lists are checked.
+ * The board scores the same evidence several times because a borderline idea can land on
+ * either side of a line. The score is the average, with two rules for a split board:
+ * KILL needs every vote, and PROCEED needs most of them. The words come from the vote
+ * closest to that outcome, so they match it. The fullest competitor list (then the most
+ * prices) is kept from any vote, since every list has been checked.
  */
-export function middleResult(results: Result[]): Result {
-  const byScore = [...results].sort((a, b) => a.overall_score - b.overall_score);
-  const middle = byScore[Math.floor(byScore.length / 2)];
+export function combineVotes(votes: Result[]): Result & { vote_scores: number[] } {
+  const scores = votes.map((v) => v.overall_score);
+  let score = scores.reduce((sum, n) => sum + n, 0) / scores.length;
+  if (votes.some((v) => v.verdict !== "KILL")) score = Math.max(score, KILL_BELOW);
+  if (votes.filter((v) => v.verdict === "PROCEED").length <= votes.length / 2) score = Math.min(score, NO_PROCEED_CAP);
+  score = Math.round(score * 10) / 10;
+  const verdict = verdictFor(score);
+
+  const agreeing = votes.filter((v) => v.verdict === verdict);
+  const voice = (agreeing.length ? agreeing : votes).reduce((best, v) =>
+    Math.abs(v.overall_score - score) < Math.abs(best.overall_score - score) ? v : best);
   const priced = (r: Result) => r.competitors.filter((c: { pricing_url: string | null }) => c.pricing_url).length;
-  const fullest = [middle, ...results].reduce((best, r) =>
+  const fullest = [voice, ...votes].reduce((best, r) =>
     r.competitors.length > best.competitors.length || (r.competitors.length === best.competitors.length && priced(r) > priced(best)) ? r : best);
-  return { ...middle, competitors: fullest.competitors, competitors_status: fullest.competitors_status };
+  return {
+    ...voice,
+    overall_score: score,
+    verdict,
+    competitors: fullest.competitors,
+    competitors_status: fullest.competitors_status,
+    vote_scores: scores,
+  };
 }
