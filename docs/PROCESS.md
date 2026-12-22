@@ -2,7 +2,7 @@
 
 One place for everything we've done on Vex: what was built, how we market it, what the numbers say, and what we decided and why. **Add to it whenever something ships or changes** (see [How to keep this up to date](#how-to-keep-this-up-to-date)).
 
-Last updated: 2026-12-07
+Last updated: 2026-12-22
 
 ---
 
@@ -50,6 +50,7 @@ Idea submissions include our own outreach runs, so real organic usage is lower t
 | 7 Dec | **Search and AI discoverability on vexai.win:** two static guides (how to validate a startup idea; 12-question checklist) plus a guides index, readable without JavaScript, with Article/FAQ/breadcrumb markup and linked from the footer, sitemap and `llms.txt`. New share image (`og.png`, replacing the waitlist one) and Vex favicon. Search Console domain property for vexai.win: sitemap submitted, indexing requested for the homepage and both guides. Cloudflare: www.vexai.win now 301-redirects to vexai.win; no AI crawlers blocked; Crawler Hints on (tells Bing and other IndexNow engines when pages change). Favicon on vexai.win is the Vex icon; lovable.app keeps Lovable's until the next Lovable Publish. Uneed: eligible for the free line now that Vex has its own domain, but the line is paused until 1 Jan. |
 | 8 Dec | **Google sign-in on vexai.win:** the button went to Vex's own 404 page because Lovable's OAuth path `/~oauth/*` only exists on Lovable's hosting. `public/_redirects` now forwards it (both `~` and `%7E` forms) to vex-ai.lovable.app. Lovable's broker (oauth.lovable.app) answers 403 on both addresses, in a real browser too and to a plain request, before Google is reached; vexai.win's forward is not the cause. Auth page copy no longer says sign-in unlocks full reports. |
 | 8 Dec | **Google sign-in fixed:** Vex now has its own Google OAuth client (set in Lovable Cloud → Users → Settings → Google) and `src/lib/google-auth.ts` calls `supabase.auth.signInWithOAuth` directly, returning to `/auth/callback` on the same site. Lovable's shared broker is no longer used. `https://vexai.win/**` is in the auth Redirect URLs. Legal: Cookie Policy page, cookie settings button, fuller Privacy and Terms, sign-up notice. |
+| 22 Dec | **Competitor search rebuilt** (`quick-verdict`): searches direct rivals and, separately, the mainstream tools buyers already use; shortlists up to 4 real products and reads their own pricing pages (Tavily Extract); shows a price only when a source for that product contains every figure; keeps the founder's currency. Live check on 4 ideas: 12 competitors, 10 with prices (the 3 ideas run just before had 8 competitors, 2 with prices). Uses about 4 to 6 Tavily credits a run instead of 3. The site accepts at most 3 competitors per verdict. |
 
 Resolved 8 Dec: Google sign-in no longer goes through Lovable's broker (it answered 403).
 
