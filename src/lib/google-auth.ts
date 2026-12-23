@@ -98,3 +98,50 @@ export function googleErrorMessage(error: unknown) {
   }
   return "Google sign-in didn't finish. Please try again or continue with email.";
 }
+
+export type CallbackFailure = { message: string; code: string };
+
+/** The error Google or Supabase put in the return address, if any. */
+function returnedError(href: string) {
+  const url = new URL(href);
+  const hash = new URLSearchParams(url.hash.replace(/^#/, ""));
+  const read = (key: string) => hash.get(key) ?? url.searchParams.get(key) ?? "";
+  return { error: read("error"), code: read("error_code"), description: read("error_description") };
+}
+
+/**
+ * Explains why the return page has no session. Text from the address is never
+ * shown as is, because anyone can write a link with their own text in it.
+ */
+export function googleCallbackFailure(href: string, authError?: { name?: string; message?: string } | null): CallbackFailure {
+  const returned = returnedError(href);
+
+  if (returned.error || returned.code || returned.description) {
+    if (returned.error === "access_denied" && !returned.code) {
+      return { message: "Google sign-in was cancelled. Try again when you're ready.", code: "access_denied" };
+    }
+    if (/exchange external code/i.test(returned.description)) {
+      return { message: "Google accepted your account, but Vex couldn't finish the sign-in. This is a problem on our side.", code: "google_exchange_failed" };
+    }
+    if (/database error/i.test(returned.description)) {
+      return { message: "Google accepted your account, but Vex couldn't save it. This is a problem on our side.", code: "account_save_failed" };
+    }
+    if (/state/i.test(returned.code) || /state/i.test(returned.description)) {
+      return { message: "That Google sign-in attempt expired. Please start again.", code: "state_expired" };
+    }
+    const code = returned.code || returned.error;
+    return {
+      message: "Google sign-in was refused. Please try again or use your email.",
+      code: /^[a-z0-9_]{1,60}$/i.test(code) ? code : "unknown",
+    };
+  }
+
+  if (authError) {
+    if (authError.name === "AuthRetryableFetchError" || /failed to fetch|network|load failed/i.test(authError.message ?? "")) {
+      return { message: "Vex couldn't be reached to finish signing you in. Check your connection and try again.", code: "network" };
+    }
+    return { message: "We couldn't confirm your Google sign-in. Please try again.", code: "session_rejected" };
+  }
+
+  return { message: "No sign-in details came back from Google. Please start again.", code: "no_session" };
+}
