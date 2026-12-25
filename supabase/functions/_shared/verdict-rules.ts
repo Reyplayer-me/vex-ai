@@ -95,13 +95,24 @@ export interface Product {
 const squash = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 
-/** True when a result really names this product, as whole words: "Astro" doesn't match "AstroPrint". */
-export function mentions(name: string, source: Pick<SearchResult, "url" | "content"> & { title?: string }) {
-  const parts = name.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-  if (parts.join("").length < 2) return false;
+const wordsOf = (name: string) => name.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/** Every place a text names this product, as whole words: "Astro" doesn't match "AstroPrint". */
+function namings(name: string, text: string) {
+  const parts = wordsOf(name);
+  if (parts.join("").length < 2) return [];
   const pattern = `(?<![\\p{L}\\p{N}])${parts.join("[^\\p{L}\\p{N}]*")}(?![\\p{L}\\p{N}])`;
-  return new RegExp(pattern, "iu").test(`${source.title ?? ""} ${source.content} ${source.url}`);
+  return [...text.matchAll(new RegExp(pattern, "giu"))].map((m) => ({ start: m.index, end: m.index + m[0].length, text: m[0] }));
 }
+
+/** True when a result really names this product. */
+export function mentions(name: string, source: Pick<SearchResult, "url" | "content"> & { title?: string }) {
+  return namings(name, `${source.title ?? ""} ${source.content} ${source.url}`).length > 0;
+}
+
+/** Like namings, but skips ordinary words: "on-the-ground news" doesn't name Ground News. */
+const properNamings = (name: string, text: string) =>
+  namings(name, text).filter((m) => !/^\p{Lu}/u.test(name) || /^\p{Lu}/u.test(m.text));
 
 /** True when a result is on the product's own site. Uses the shortlisted domain when there is one, so a lookalike domain doesn't count. */
 function isOwnSite(name: string, url: string, products: Product[]) {
@@ -178,6 +189,41 @@ export function founderCurrency(idea: string, sources: Pick<SearchResult, "conte
 
 const NO_PRICE = "Pricing not found in search results";
 
+const MAX_COMPETITORS = 3; // the site refuses a verdict with more
+
+export interface Competitor {
+  name: string;
+  url: string;
+  pricing: string;
+  pricing_url: string | null;
+  difference: string;
+}
+
+const productName = (v: unknown) => cleanText(v, 80)?.replace(/\s*\(.*?\)/g, "").trim() || null;
+
+/** The evidence rule: a competitor is kept only when a search result names it, and its link and price come from results. */
+function checkCompetitor(c: any, sources: SearchResult[], products: Product[], money: (text: string) => string): Competitor | null {
+  const name = productName(c?.name);
+  if (!name) return null;
+  const byId = (id: unknown) => sources.find((r) => r.id === String(id ?? "").trim());
+  // The product must really appear in a search result: the one it cites, or, when the
+  // board cites the wrong one, any other result that names it.
+  const src = [byId(c?.source_id), ...sources].find((r) => r && mentions(name, r));
+  if (!src) return null;
+  // Link to the product's own site when we have it, not to a list that names it.
+  const ownPages = [src, ...sources].filter((r) => mentions(name, r) && isOwnSite(name, r.url, products));
+  const price = cleanText(c?.pricing, 120) ?? "";
+  // The product's own pages come first as proof of its price.
+  const priceSrc = [...ownPages, byId(c?.pricing_source_id), src, ...sources.filter((r) => r.id.startsWith("P"))].find((r) => r && priceBacked(price, name, r));
+  return {
+    name,
+    url: (ownPages[0] ?? src).url,
+    pricing: priceSrc ? price : NO_PRICE,
+    pricing_url: priceSrc?.url ?? null,
+    difference: money(cleanText(c?.difference, 200) ?? ""),
+  };
+}
+
 export function buildResult(raw: any, sources: SearchResult[], searchOk: boolean, idea = "", products: Product[] = []) {
   const s = raw?.scores ?? {};
   const scores = {
@@ -200,34 +246,12 @@ export function buildResult(raw: any, sources: SearchResult[], searchOk: boolean
   const fatalFlaw = text(raw?.fatal_flaw, 300);
   const { overall, verdict } = scoreIdea(placeInBand(raw?.band, scores as Scores), scores as Scores, fatalFlaw);
 
-  const byId = new Map(sources.map((r) => [r.id, r]));
   const seenNames = new Set<string>();
   const competitors = (Array.isArray(raw?.competitors) ? raw.competitors : [])
-    .map((c: any) => {
-      const name = cleanText(c?.name, 80)?.replace(/\s*\(.*?\)/g, "").trim();
-      if (!name) return null;
-      // The product must really appear in a search result: the one it cites, or, when the
-      // board cites the wrong one, any other result that names it.
-      const src = [byId.get(String(c?.source_id ?? "").trim()), ...sources].find((r) => r && mentions(name, r));
-      if (!src) return null;
-      // Several products can share one source (a "best tools" page), so repeats are judged by name.
-      if (seenNames.has(squash(name))) return null;
-      seenNames.add(squash(name));
-      // Link to the product's own site when we have it, not to a list that names it.
-      const ownPages = [src, ...sources].filter((r) => mentions(name, r) && isOwnSite(name, r.url, products));
-      const price = cleanText(c?.pricing, 120) ?? "";
-      // The product's own pages come first as proof of its price.
-      const priceSrc = [...ownPages, byId.get(String(c?.pricing_source_id ?? "").trim()), src, ...sources.filter((r) => r.id.startsWith("P"))].find((r) => r && priceBacked(price, name, r));
-      return {
-        name,
-        url: (ownPages[0] ?? src).url,
-        pricing: priceSrc ? price : NO_PRICE,
-        pricing_url: priceSrc?.url ?? null,
-        difference: text(c?.difference, 200) ?? "",
-      };
-    })
-    .filter(Boolean)
-    .slice(0, 3); // the site refuses a verdict with more than 3
+    .map((c: any) => checkCompetitor(c, sources, products, money))
+    // Several products can share one source (a "best tools" page), so repeats are judged by name.
+    .filter((c: Competitor | null): c is Competitor => !!c && !seenNames.has(squash(c.name)) && !!seenNames.add(squash(c.name)))
+    .slice(0, MAX_COMPETITORS);
 
   let confidence: Confidence = ["low", "medium", "high"].includes(raw?.confidence) ? raw.confidence : "low";
   if (!searchOk) confidence = "low";
@@ -274,7 +298,7 @@ export function combineVotes(votes: Result[]): Result & { vote_scores: number[] 
   const agreeing = votes.filter((v) => v.verdict === verdict);
   const voice = (agreeing.length ? agreeing : votes).reduce((best, v) =>
     Math.abs(v.overall_score - score) < Math.abs(best.overall_score - score) ? v : best);
-  const priced = (r: Result) => r.competitors.filter((c: { pricing_url: string | null }) => c.pricing_url).length;
+  const priced = (r: Result) => r.competitors.filter((c: Competitor) => c.pricing_url).length;
   const fullest = [voice, ...votes].reduce((best, r) =>
     r.competitors.length > best.competitors.length || (r.competitors.length === best.competitors.length && priced(r) > priced(best)) ? r : best);
   return {
@@ -285,4 +309,72 @@ export function combineVotes(votes: Result[]): Result & { vote_scores: number[] 
     competitors_status: fullest.competitors_status,
     vote_scores: scores,
   };
+}
+
+/**
+ * The rivals the risks name, in the order they appear. Risks are free text, so names are only
+ * recognised from candidates: products the board or the research step called a rival. The first
+ * entry for a name wins, so pass the most detailed first.
+ */
+function rivalsInRisks(risks: string[], candidates: unknown[]) {
+  const text = risks.join("\n");
+  const found = new Map<string, { candidate: any; name: string; at: { start: number; end: number }[] }>();
+  for (const candidate of candidates as any[]) {
+    const name = productName(candidate?.name);
+    if (!name || found.has(squash(name))) continue;
+    const at = properNamings(name, text);
+    if (at.length) found.set(squash(name), { candidate, name, at });
+  }
+  const all = [...found.values()];
+  // "Google News" in a risk names Google News, not Google.
+  const inside = (m: { start: number; end: number }) =>
+    all.some((o) => o.at.some((x) => x.start <= m.start && x.end >= m.end && x.end - x.start > m.end - m.start));
+  return all
+    .map((r) => ({ ...r, at: r.at.filter((m) => !inside(m)) }))
+    .filter((r) => r.at.length)
+    .sort((a, b) => a.at[0].start - b.at[0].start);
+}
+
+/**
+ * Makes the competitor list agree with the risks. They can disagree because the risks are free
+ * text, while the list holds at most 3 products, drops any that no search result names, and may
+ * come from a different vote. Every rival named in the risks that a search result backs gets a
+ * place, ahead of products the risks don't name. `unsourced` holds the ones no result names:
+ * look those up and call again with the new results. They are never listed without a source.
+ */
+export function listRiskRivals<R extends Pick<Result, "top_risks" | "competitors" | "competitors_status">>(
+  result: R, candidates: unknown[], sources: SearchResult[], idea = "", products: Product[] = [],
+): { result: R; unsourced: string[] } {
+  if (result.competitors_status === "unverified") return { result, unsourced: [] };
+  const money = founderCurrency(idea, sources);
+  const list: Competitor[] = [...result.competitors];
+  const named = new Set<Competitor>();
+  const unsourced: string[] = [];
+  const prefix = (a: string[], b: string[]) => a.every((w, i) => w === b[i]);
+  // "The Brief" and "The Brief: Calm News" on one site are the same product.
+  const same = (a: Competitor, b: Competitor) => {
+    const [x, y] = [wordsOf(a.name), wordsOf(b.name)];
+    return squash(a.name) === squash(b.name) || (hostOf(a.url) === hostOf(b.url) && (prefix(x, y) || prefix(y, x)));
+  };
+  for (const { candidate, name } of rivalsInRisks(result.top_risks, [...list, ...candidates])) {
+    const listed = list.find((c) => squash(c.name) === squash(name));
+    if (listed) {
+      named.add(listed);
+      continue;
+    }
+    const backing = sources.filter((r) =>
+      properNamings(name, `${r.title}\n${r.content}`).length > 0 || (mentions(name, r) && isOwnSite(name, r.url, products)));
+    const rival = checkCompetitor(candidate, backing, products, money);
+    if (!rival) {
+      unsourced.push(name);
+      continue;
+    }
+    const twin = list.find((c) => same(c, rival));
+    if (!twin) list.push(rival);
+    named.add(twin ?? rival);
+  }
+  // Over the limit, products the risks don't name give up their place, last first.
+  const keep = new Set([...named, ...list.filter((c) => !named.has(c))].slice(0, MAX_COMPETITORS));
+  const competitors = list.filter((c) => keep.has(c));
+  return { result: { ...result, competitors, competitors_status: competitors.length ? "verified" : result.competitors_status }, unsourced };
 }

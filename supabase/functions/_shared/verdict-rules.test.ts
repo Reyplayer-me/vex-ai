@@ -1,6 +1,6 @@
 // Run with: deno test supabase/functions/_shared/verdict-rules.test.ts
 import { assert, assertEquals, assertThrows } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { buildResult, cleanProducts, combineVotes, founderCurrency, mentions, placeInBand, precheck, priceBacked, scoreIdea, showsPrice } from "./verdict-rules.ts";
+import { buildResult, cleanProducts, combineVotes, founderCurrency, listRiskRivals, mentions, placeInBand, precheck, priceBacked, scoreIdea, showsPrice } from "./verdict-rules.ts";
 
 const sources = [
   { id: "C1", title: "MealPrep Pal - student meal planner", url: "https://mealpreppal.example/", content: "MealPrep Pal plans cheap weekly meals." },
@@ -252,4 +252,63 @@ Deno.test("a split board averages, KILL needs every vote and PROCEED needs most"
   const r = combineVotes([vote(5), vote(4.8, [chaser]), vote(5.2, [xero, chaser])]);
   assertEquals(r.competitors.map((c: { name: string }) => c.name), ["Xero", "Chaser"]);
   assertEquals(r.vote_scores, [5, 4.8, 5.2]);
+});
+
+// Bilingual news feed, 24 Dec 2026: the risks named Ground News, the competitor list didn't.
+const newsSources = [
+  { id: "C1", title: "Echosphere", url: "https://echosphere.example/", content: "Echosphere is a world news app." },
+  { id: "C2", title: "The Brief", url: "https://thebrief.example/", content: "The Brief: Calm News is a quiet news app." },
+  { id: "C3", title: "Google News", url: "https://news.google.com/", content: "Google News has local and world news. Free." },
+];
+const groundNews = { id: "C4", title: "Ground News", url: "https://ground.news/", content: "Ground News compares how outlets cover a story." };
+const row = (name: string, source_id: string) => ({ name, source_id, pricing: "", difference: `not ${name}` });
+const otherThree = [row("Echosphere", "C1"), row("The Brief: Calm News", "C2"), row("Google News", "C3")];
+const newsRisks = ["Ground News already compares coverage.", "Google News is free.", "Translation costs."];
+const names = (r: { competitors: { name: string }[] }) => r.competitors.map((c) => c.name);
+
+Deno.test("a sourced rival named in the risks takes the place of one the risks don't name", () => {
+  const all = [...newsSources, groundNews];
+  const ground = row("Ground News", "C4");
+  // Left out by the board (only noted as a risk), or cut because it was listed fourth.
+  for (const competitors of [otherThree, [...otherThree, ground]]) {
+    const before = buildResult(raw(competitors, { top_risks: newsRisks }), all, true);
+    assert(!names(before).includes("Ground News"));
+    const { result, unsourced } = listRiskRivals(before, [...competitors, ground], all);
+    assertEquals(names(result), ["Echosphere", "Google News", "Ground News"]);
+    assertEquals(result.competitors[2].url, "https://ground.news/");
+    assertEquals(result.competitors[2].difference, "not Ground News");
+    assertEquals(unsourced, []);
+  }
+});
+
+Deno.test("a rival isn't lost when the risks and the list come from different votes", () => {
+  const all = [...newsSources, groundNews];
+  const words = buildResult(raw([row("Ground News", "C4")], { top_risks: newsRisks }), all, true);
+  const longer = buildResult(raw(otherThree), all, true);
+  const combined = combineVotes([words, longer]);
+  assertEquals([combined.top_risks[0], names(combined).includes("Ground News")], [newsRisks[0], false]);
+  assert(names(listRiskRivals(combined, [row("Ground News", "C4")], all).result).includes("Ground News"));
+});
+
+Deno.test("a rival no result names is reported for lookup, never listed without a source", () => {
+  const phrase = { id: "R1", title: "Reporting", url: "https://press.example/a", content: "They do on-the-ground news reporting." };
+  const before = buildResult(raw(otherThree, { top_risks: newsRisks }), [...newsSources, phrase], true);
+  const missed = listRiskRivals(before, [{ name: "Ground News" }], [...newsSources, phrase]);
+  assertEquals([missed.unsourced, names(missed.result)], [["Ground News"], names(before)]);
+  const found = listRiskRivals(before, [{ name: "Ground News" }], [...newsSources, phrase, { ...groundNews, id: "N1" }]);
+  assertEquals([found.unsourced, found.result.competitors[2].url], [[], "https://ground.news/"]);
+});
+
+Deno.test("only rivals the risks really name are added, once each, and never more than 3", () => {
+  const all = [...newsSources, groundNews];
+  const before = buildResult(raw(otherThree, { top_risks: ["The Brief is calm.", "Getting on-the-ground news is slow.", "Google News is free."] }), all, true);
+  const { result, unsourced } = listRiskRivals(before, [{ name: "Ground News" }, { name: "The Brief" }, { name: "Google" }], all);
+  assertEquals([names(result), unsourced], [names(before), []], "a phrase, a shorter name and a parent company add nothing");
+  const busy = buildResult(raw(otherThree, { top_risks: ["Ground News, Echosphere and Google News exist.", "The Brief: Calm News too.", "c"] }), all, true);
+  assertEquals(names(listRiskRivals(busy, [{ name: "Ground News" }], all).result), ["Echosphere", "Google News", "Ground News"]);
+});
+
+Deno.test("nothing is listed when the search failed", () => {
+  const before = buildResult(raw([], { top_risks: newsRisks }), [], false);
+  assertEquals(listRiskRivals(before, [{ name: "Ground News" }], []), { result: before, unsourced: [] });
 });

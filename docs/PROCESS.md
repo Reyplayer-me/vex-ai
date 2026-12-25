@@ -2,7 +2,7 @@
 
 One place for everything we've done on Vex: what was built, how we market it, what the numbers say, and what we decided and why. **Add to it whenever something ships or changes** (see [How to keep this up to date](#how-to-keep-this-up-to-date)).
 
-Last updated: 2026-12-22
+Last updated: 2026-12-26
 
 ---
 
@@ -53,6 +53,7 @@ Idea submissions include our own outreach runs, so real organic usage is lower t
 | 22 Dec | **Competitor search rebuilt** (`quick-verdict`): searches direct rivals and, separately, the mainstream tools buyers already use; shortlists up to 4 real products and reads their own pricing pages (Tavily Extract); shows a price only when a source for that product contains every figure; keeps the founder's currency. Live check on 4 ideas: 12 competitors, 10 with prices (the 3 ideas run just before had 8 competitors, 2 with prices). Uses about 4 to 6 Tavily credits a run instead of 3. The site accepts at most 3 competitors per verdict. |
 | 22 Dec | **Three-vote board and a buyer-worded search:** Vex also searches in the buyer's own words, and the board scores each idea three times. The score is the average; KILL needs all three votes and PROCEED needs most of them (`combineVotes`). Live check: a split board (4.9, 3, 4.9) gave 4.3 PIVOT, and the dog-walking marketplace is still a KILL (3.3). Rewording an idea can still change which rivals are found, and so the verdict (one of three rewordings got 3.1). About 5 to 7 Tavily credits and three board calls a run. |
 | 22 Dec | **Security check green again:** react-router 7, vite 6, zod 4 and patched packages; the secret scan allows the exact new Supabase publishable key and nothing else. |
+| 26 Dec | **Rivals named in the risks are now listed as competitors** (`listRiskRivals`): a news-feed verdict named Ground News in its risks but not in its competitor list. The risks were free text, while the list keeps 3 products, drops any without a search result, and could come from a different vote. Rivals named in the risks now get a place first; one our searches missed is looked up by name (up to 3 extra Tavily searches, only when needed) and listed only if a result names it. Not yet deployed or checked live. |
 
 Resolved 8 Dec: Google sign-in no longer goes through Lovable's broker (it answered 403).
 

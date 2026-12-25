@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { quickVerdictSchema } from "../src/types/verdict.ts";
 
 // Execute the real handler with isolated network/database dependencies. No AI
 // requests or database writes are made while exercising the SSE failure path.
@@ -41,6 +42,7 @@ async function failedRun(failure: Error, refund: "ok" | "reject" | "error", capp
     clientIp: () => "test-ip",
     corsHeaders: {},
     DATA_RULE: "",
+    MONEY_RULE: "",
     fail: () => new Response(null, { status: 400 }),
     friendly: (code: string) => code === "busy"
       ? "The board is busy right now. Please try again in a minute."
@@ -102,5 +104,89 @@ describe("quick-verdict SSE failures", () => {
   test("rejected input preserves its specific error when refunding fails", async () => {
     const { events } = await failedRun(new VexError("rejected_input", "screen", "Try a different idea."), "reject");
     expect(events[1].data).toEqual({ error: "rejected_input", message: "Try a different idea.", retryable: false });
+  });
+});
+
+// Loads a shared module's real code without its imports, which Bun can't fetch.
+function load(file: string, names: string[], deps: Record<string, unknown> = {}) {
+  const code = readFileSync(new URL(`../supabase/functions/_shared/${file}`, import.meta.url), "utf8")
+    .replace(/^import[\s\S]*?from\s+"[^"]+";\s*/gm, "")
+    .replace(/^export /gm, "");
+  const js = new Bun.Transpiler({ loader: "ts" }).transformSync(`${code}\nglobalThis.__exports = { ${names.join(", ")} };`);
+  new Function(...Object.keys(deps), js)(...Object.values(deps));
+  return (globalThis as unknown as { __exports: Record<string, unknown> }).__exports;
+}
+
+// Bilingual news feed, 24 Dec 2026: the risks named Ground News, the list didn't.
+async function newsRun(groundNewsExists: boolean) {
+  const vex = load("vex.ts", ["asData", "clampScore", "cleanList", "cleanText", "corsHeaders", "DATA_RULE", "fail", "friendly", "MONEY_RULE", "VexError"]);
+  const rules = load("verdict-rules.ts", ["buildResult", "cleanProducts", "combineVotes", "listRiskRivals", "mentions", "precheck", "showsPrice"], vex);
+  const page = (name: string, url: string) => ({ title: name, url, content: `${name} is a news app.` });
+  const pages = [page("Echosphere", "https://echosphere.example/"), page("Calm Brief", "https://calmbrief.example/"), page("Google News", "https://news.google.com/")];
+  const queries: string[] = [];
+  let handler: ((req: Request) => Promise<Response>) | undefined;
+  const query: Record<string, unknown> = {
+    maybeSingle: async () => ({ data: null }),
+    upsert: async () => ({ error: null }),
+    single: async () => ({ data: { id: "test-id", created_at: "2026-12-24" }, error: null }),
+  };
+  for (const step of ["select", "eq", "gte", "insert"]) query[step] = () => query;
+  const board = {
+    band: "needs_change",
+    scores: { problem_clarity: 7, market_demand: 7, execution_difficulty: 5, differentiation: 5 },
+    one_liner: "Bilingual readers are underserved.",
+    top_risks: ["Ground News already compares coverage.", "Google News is free.", "Translation costs."],
+    rivals_in_risks: [{ name: "Ground News", source_id: "", difference: "Not bilingual." }],
+    killer_question: "Who pays?",
+    competitors: pages.map((p, i) => ({ name: p.title, source_id: `C${i + 1}`, pricing: "", difference: "x" })),
+    confidence: "high",
+  };
+  const dependencies = {
+    ...vex,
+    ...rules,
+    serve: (callback: typeof handler) => { handler = callback; },
+    aiToolCall: async ({ toolName }: { toolName: string }) =>
+      toolName === "prepare_research" ? { status: "ok", short_name: "bilingual news feed", known_products: ["Ground News"] }
+      : toolName === "shortlist_products" ? { products: [] }
+      : board,
+    webSearch: async (q: string) => {
+      queries.push(q);
+      return !q.startsWith("Ground News") ? pages : groundNewsExists ? [page("Ground News", "https://ground.news/")] : [];
+    },
+    webExtract: async () => [],
+    clientIp: () => "test-ip",
+    getUser: async () => null,
+    hasAccess: async () => false,
+    isAdmin: async () => false,
+    randomToken: () => "test-token",
+    salt: () => "test-salt",
+    sha256: async () => "test-hash",
+    serviceClient: () => ({ from: () => query }),
+    RUN_LIMITS: {},
+    runLimitPlan: () => null,
+  };
+  new Function(...Object.keys(dependencies), handlerSource)(...Object.values(dependencies));
+  const response = await handler!(new Request("https://example.test/quick-verdict", {
+    method: "POST",
+    body: JSON.stringify({ idea: "A bilingual local and world news feed", visitorId: "test-visitor" }),
+  }));
+  const last = (await response.text()).trim().split("\n\n").at(-1) ?? "";
+  expect(last).toStartWith("event: result");
+  const { result } = JSON.parse(last.match(/^data: (.+)$/m)![1]);
+  return { result, lookups: queries.filter((q) => q.startsWith("Ground News")) };
+}
+
+describe("quick-verdict rivals named in the risks", () => {
+  test("a rival the first searches missed is looked up once and listed with its link", async () => {
+    const { result, lookups } = await newsRun(true);
+    expect(lookups).toEqual(["Ground News bilingual news feed"]);
+    expect(result.competitors.map((c: { name: string }) => c.name)).toEqual(["Echosphere", "Google News", "Ground News"]);
+    expect(result.competitors[2].url).toBe("https://ground.news/");
+    expect(result.sources.at(-1)).toEqual({ id: "N1", title: "Ground News", url: "https://ground.news/" });
+    expect(quickVerdictSchema.safeParse(result).error).toBeUndefined(); // the site accepts it
+  });
+  test("a rival no search can back is not listed", async () => {
+    const { result } = await newsRun(false);
+    expect(result.competitors.map((c: { name: string }) => c.name)).toEqual(["Echosphere", "Calm Brief", "Google News"]);
   });
 });

@@ -6,14 +6,14 @@ import {
   aiToolCall, asData, cleanText, clientIp, corsHeaders, DATA_RULE, fail,
   friendly, getUser, hasAccess, isAdmin, MONEY_RULE, randomToken, salt, type SearchResult, serviceClient, sha256, VexError, webExtract, webSearch,
 } from "../_shared/vex.ts";
-import { buildResult, cleanProducts, combineVotes, mentions, precheck, type Product, showsPrice } from "../_shared/verdict-rules.ts";
+import { buildResult, cleanProducts, combineVotes, listRiskRivals, mentions, precheck, type Product, showsPrice } from "../_shared/verdict-rules.ts";
 import { RUN_LIMITS, runLimitPlan } from "../_shared/run-limits.ts";
 
 const MAX_IDEA = 1500;
 const MAX_AUDIENCE = 200;
 const CACHE_HOURS = 24;
 const BOARD_VOTES = 3; // the board scores each idea this many times; see combineVotes
-const PROMPT_VERSION = "v11"; // bump when scoring changes, so cached verdicts aren't reused
+const PROMPT_VERSION = "v12"; // bump when scoring changes, so cached verdicts aren't reused
 
 
 const SCREEN_SCHEMA = {
@@ -67,6 +67,20 @@ const VERDICT_SCHEMA = {
     band: { type: "string", enum: ["cannot_work", "unlikely", "needs_change", "promising", "likely", "exceptional"] },
     one_liner: { type: "string", description: "one sentence, max 140 characters: what is promising, then the one thing to fix" },
     top_risks: { type: "array", items: { type: "string" }, minItems: 3, maxItems: 3 },
+    rivals_in_risks: {
+      type: "array",
+      maxItems: 3,
+      description: "every rival product or company you named in top_risks; empty if you named none. Rivals only: not suppliers, platforms, partners or regulators",
+      items: {
+        type: "object",
+        properties: {
+          name: { type: "string", description: "spelled exactly as in top_risks" },
+          source_id: { type: "string", description: "id of the search result that names it, or empty" },
+          difference: { type: "string", description: "how this idea differs from it" },
+        },
+        required: ["name", "source_id", "difference"],
+      },
+    },
     killer_question: { type: "string" },
     fatal_flaw: {
       type: "string",
@@ -92,7 +106,7 @@ const VERDICT_SCHEMA = {
     confidence: { type: "string", enum: ["low", "medium", "high"] },
   },
   required: [
-    "case_for", "case_against", "scores", "band", "one_liner", "top_risks", "killer_question", "fatal_flaw",
+    "case_for", "case_against", "scores", "band", "one_liner", "top_risks", "rivals_in_risks", "killer_question", "fatal_flaw",
     "competitors", "regulatory_flags", "what_would_change_my_mind", "confidence",
   ],
 };
@@ -114,6 +128,7 @@ EVIDENCE RULES:
 - Competitors may ONLY come from <search_results>. Use the result id (e.g. C2) as source_id. Only name a product if that result clearly is that product or describes it. Never invent a company, URL or price.
 - List the closest alternatives, up to 3: direct rivals doing the same job for the same buyer, plus the mainstream tools these buyers already use that have part of this job built in. If a result shows such a built-in feature, give one of the 3 places to that tool and say in "difference" what it already covers.
 - "Likely closest products" is a researcher's shortlist. List each one that a result really describes and that competes with this idea, unless a closer rival takes its place; aim for 3 competitors when the results support 3.
+- The founder sees top_risks next to the competitors list, so they must agree. Name at most 3 rivals across top_risks, and give each one that a result names a place in competitors. List every rival you name in rivals_in_risks.
 - P results are pricing pages and pricing searches. Look there for each competitor's price before writing "Pricing not found".
 - For prices, trust the product's own site over any other page.
 - Pricing must be stated in a search result; give its id as pricing_source_id. Otherwise write "Pricing not found".
@@ -295,9 +310,9 @@ serve(async (req) => {
           }
 
           sse(controller, "stage", { stage: "searching" });
-          const known = Array.isArray(screen?.known_products)
-            ? screen.known_products.map((n: unknown) => cleanText(n, 60)).filter(Boolean).slice(0, 5).join(", ")
-            : "";
+          const known: string[] = Array.isArray(screen?.known_products)
+            ? screen.known_products.map((n: unknown) => cleanText(n, 60)).filter((n: string | null): n is string => !!n).slice(0, 5)
+            : [];
           const [direct, wanted, tools, reg] = await Promise.all([
             webSearch(cleanText(screen?.competitor_query, 200) ?? `${screen?.short_name ?? ""} app competitors`, 8),
             webSearch(cleanText(screen?.buyer_query, 200) ?? `best ${screen?.short_name ?? ""} tool`, 8),
@@ -306,7 +321,7 @@ serve(async (req) => {
           ]);
           const searchOk = direct !== null || wanted !== null || tools !== null;
           const comp = [...(direct ?? []), ...(wanted ?? []), ...(tools ?? [])].filter((r, i, all) => all.findIndex((x) => x.url === r.url) === i);
-          const shortlist = searchOk ? await findPrices(ideaBlock, comp, known) : { products: [], pages: [] };
+          const shortlist = searchOk ? await findPrices(ideaBlock, comp, known.join(", ")) : { products: [], pages: [] };
           const sources: SearchResult[] = [
             ...comp.map((r, i) => ({ ...r, id: `C${i + 1}` })),
             ...shortlist.pages.map((r, i) => ({ ...r, id: `P${i + 1}` })),
@@ -328,13 +343,32 @@ serve(async (req) => {
           });
 
           // One failed or malformed vote is fine; all of them failing is not.
-          const votes = await Promise.allSettled(Array.from({ length: BOARD_VOTES }, async () =>
-            buildResult(await vote(), sources, searchOk, `${idea} ${audience}`, shortlist.products)));
+          const votes = await Promise.allSettled(Array.from({ length: BOARD_VOTES }, async () => {
+            const raw = await vote();
+            return { raw, result: buildResult(raw, sources, searchOk, `${idea} ${audience}`, shortlist.products) };
+          }));
           const results = votes.flatMap((v) => (v.status === "fulfilled" ? [v.value] : []));
           if (results.length === 0) throw (votes[0] as PromiseRejectedResult).reason;
 
           sse(controller, "stage", { stage: "checking" });
-          result = combineVotes(results);
+          const verdict = combineVotes(results.map((r) => r.result));
+          // Rivals the risks may name, most detailed first. Only those a result backs get listed.
+          const rows = (key: string) => results.flatMap((r) => (Array.isArray(r.raw?.[key]) ? r.raw[key] : []));
+          const candidates = [...rows("competitors"), ...rows("rivals_in_risks"), ...shortlist.products, ...known.map((name) => ({ name }))];
+          const agree = (from: SearchResult[]) => listRiskRivals(verdict, candidates, from, `${idea} ${audience}`, shortlist.products);
+          let agreed = agree(sources);
+          if (agreed.unsourced.length) {
+            // The board knew a rival our searches missed: look it up by name.
+            const missed = agreed.unsourced.slice(0, 3);
+            const looked = await Promise.all(missed.map((name) => webSearch(`${name} ${cleanText(screen?.short_name, 100) ?? "app"}`, 4)));
+            const extra = looked
+              .flatMap((rs, i) => (rs ?? []).filter((r) => mentions(missed[i], r)))
+              .filter((r, i, all) => all.findIndex((x) => x.url === r.url) === i)
+              .map((r, i) => ({ ...r, id: `N${i + 1}` }));
+            agreed = agree([...sources, ...extra]);
+            agreed.result.sources = [...verdict.sources, ...extra.map(({ id, title, url }) => ({ id, title, url }))];
+          }
+          result = agreed.result;
           if (searchOk) {
             await db.from("verdict_cache").upsert({ input_hash: inputHash, result, created_at: new Date().toISOString() });
           }
