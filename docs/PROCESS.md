@@ -13,14 +13,14 @@ Last updated: 2026-12-26
 - **Pricing:** free during beta. A $9 full report is planned. **Current focus is usage, not payment.**
 - **Stack:** Vite + React + Tailwind/shadcn front end on Lovable; Supabase (Postgres, auth, edge functions) for the backend; OpenRouter for model calls since 20 Dec, with the Lovable AI gateway as the fallback. Live at **https://vexai.win** (Cloudflare Pages, auto-deploys every push to `main`). Lovable also syncs from `main`; its copy (`vex-ai.lovable.app`) and the backend functions update from Lovable, where **Publish** still applies.
 
-### Funnel, last 7 days (from /admin on 2026-12-25)
+### Funnel, last 7 days (from /admin on 2026-12-26)
 
 | Step | Visitors |
 |---|---|
-| Visitors | 210 |
-| Ran an idea | 20 (84 runs) |
-| Saw a verdict | 17 |
-| Opened a full report | 4 |
+| Visitors | 186 |
+| Ran an idea | 14 (63 runs) |
+| Saw a verdict | not checked (17 on 25 Dec) |
+| Opened a full report | not checked (4 on 25 Dec) |
 
 Our own runs are included, so real use is lower. Since 21 Dec, runs of the homepage examples are counted separately (`example_submitted`).
 
@@ -127,7 +127,11 @@ Each series gets 6 episodes. Idea Court and Night Shift are compared on 19 Jan 2
 | Idea Court 1 | Posted 23 Dec on Instagram and Threads (41 s) |
 | Idea Court 2 | Posted 24 Dec on both (34 s) |
 | Night Shift 1 | Posted 26 Dec on both (65 s) |
-| Idea Court 3 | Script approved and shots built; voices and final render still to do. Planned for 28 Dec |
+| Idea Court 3 | Voices made, rough cut rendering. Planned for 28 Dec |
+| Idea Court 4 | Script approved; rough cut (47 s) made, waiting for the owner's review |
+| Idea Court 5 and 6 | Scripts approved |
+| Launch Day 1 | Finished and approved (70 s). Goes out on 30 Dec |
+| Launch Day 2 and 3 | Scripts approved |
 
 ### Content: from ads to audience (changed 2026-12-05)
 
@@ -172,10 +176,10 @@ Memes and reactions carry no call to action. Formats are judged on follows, shar
 
 ---
 
-### Update, 7–25 December
+### Update, 7–26 December
 
 - **Real people running their own idea:** on 21 Dec, /admin showed 33 visitors who ran an idea in the last 7 days, about 28–31 of them after taking out our own tests. Together with the week before, the target of 30+ by 21 Dec was probably met. The caveat: the count includes an unknown share of homepage example runs.
-- **After the launch it dropped:** 302 visitors and 28 people running ideas on 17 Dec, the day after Product Hunt; about 20 visitors and 0–3 people a day on 22–25 Dec.
+- **After the launch it dropped:** 302 visitors and 28 people running ideas on 17 Dec, the day after Product Hunt; about 20 visitors and 0–3 people a day on 22–26 Dec (19 visitors and nobody running an idea on 26 Dec).
 - **Coming back:** about 2 return visits a day on 15–18 Dec. Weak evidence of repeat use.
 - **Programs:** 34 emailed, 1 personal reply (a no), 0 interested. Paused until January because terms had ended.
 - **Indie Hackers invites:** 114 founders invited to run their own idea (sprint finished 19 Dec). It is still the best channel: about 14% replied in the week of 14–20 Dec.
@@ -252,11 +256,10 @@ Some users + no repeat use + programs interested → build stage 2 next. Repeat 
 
 1. **Decide what the 21 Dec checkpoint means.** Users: very likely yes. Repeat use: weak. Program interest: none yet. By the table in section 6a that points to rethinking who Vex is for. No decision is recorded yet.
 2. **Lift visit → idea**, the biggest drop-off.
-3. **Deploy the competitor-link fix** from 26 Dec and check it live.
-4. **Animated series:** finish Idea Court 3, start Launch Day on 30 Dec, compare results on 19 Jan.
-5. **Programs:** start emailing again when terms begin in January, offering Vex as a ready-made class exercise instead of a tool.
-6. **Launches:** Uneed 1 Jan, Fazier 12 Jan, TinyLaunch 18 Jan.
-7. Still open: no source attribution for homepage runs.
+3. **Animated series:** finish Idea Court 3 and 4, start Launch Day on 30 Dec, compare results on 19 Jan.
+4. **Programs:** start emailing again when terms begin in January, offering Vex as a ready-made class exercise instead of a tool.
+5. **Launches:** Uneed 1 Jan, Fazier 12 Jan, TinyLaunch 18 Jan.
+6. Still open: no source attribution for homepage runs.
 
 The 7 Dec plan (launch week, Product Hunt, invites instead of delivered reports, program emails) was carried out; results are in section 4.
 
