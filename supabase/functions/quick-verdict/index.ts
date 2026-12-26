@@ -6,14 +6,14 @@ import {
   aiToolCall, asData, cleanText, clientIp, corsHeaders, DATA_RULE, fail,
   friendly, getUser, hasAccess, isAdmin, MONEY_RULE, randomToken, salt, type SearchResult, serviceClient, sha256, VexError, webExtract, webSearch,
 } from "../_shared/vex.ts";
-import { buildResult, cleanProducts, combineVotes, listRiskRivals, mentions, precheck, type Product, showsPrice } from "../_shared/verdict-rules.ts";
+import { buildResult, cleanProducts, type Competitor, combineVotes, listRiskRivals, mentions, ownSitePage, precheck, type Product, showsPrice, weaklyLinked } from "../_shared/verdict-rules.ts";
 import { RUN_LIMITS, runLimitPlan } from "../_shared/run-limits.ts";
 
 const MAX_IDEA = 1500;
 const MAX_AUDIENCE = 200;
 const CACHE_HOURS = 24;
 const BOARD_VOTES = 3; // the board scores each idea this many times; see combineVotes
-const PROMPT_VERSION = "v12"; // bump when scoring changes, so cached verdicts aren't reused
+const PROMPT_VERSION = "v13"; // bump when scoring changes, so cached verdicts aren't reused
 
 
 const SCREEN_SCHEMA = {
@@ -357,18 +357,29 @@ serve(async (req) => {
           const candidates = [...rows("competitors"), ...rows("rivals_in_risks"), ...shortlist.products, ...known.map((name) => ({ name }))];
           const agree = (from: SearchResult[]) => listRiskRivals(verdict, candidates, from, `${idea} ${audience}`, shortlist.products);
           let agreed = agree(sources);
+          let extra: SearchResult[] = [];
           if (agreed.unsourced.length) {
             // The board knew a rival our searches missed: look it up by name.
             const missed = agreed.unsourced.slice(0, 3);
             const looked = await Promise.all(missed.map((name) => webSearch(`${name} ${cleanText(screen?.short_name, 100) ?? "app"}`, 4)));
-            const extra = looked
+            extra = looked
               .flatMap((rs, i) => (rs ?? []).filter((r) => mentions(missed[i], r)))
               .filter((r, i, all) => all.findIndex((x) => x.url === r.url) === i)
               .map((r, i) => ({ ...r, id: `N${i + 1}` }));
             agreed = agree([...sources, ...extra]);
-            agreed.result.sources = [...verdict.sources, ...extra.map(({ id, title, url }) => ({ id, title, url }))];
           }
           result = agreed.result;
+
+          // Some competitors link to an article about them because their own site wasn't in the results: look for it.
+          const weak = weaklyLinked(result.competitors, [...sources, ...extra], shortlist.products);
+          const topic = cleanText(screen?.short_name, 100) ?? "";
+          const sites = await Promise.all(weak.map(async (name) =>
+            ownSitePage(name, (await webSearch(`${name} ${topic} official website`, 5)) ?? [], topic, shortlist.products)));
+          result.competitors = result.competitors.map((c: Competitor) => ({ ...c, url: sites[weak.indexOf(c.name)]?.url ?? c.url }));
+          for (const site of sites) {
+            if (site && ![...sources, ...extra].some((r) => r.url === site.url)) extra.push({ ...site, id: `N${extra.length + 1}` });
+          }
+          result.sources = [...verdict.sources, ...extra.map(({ id, title, url }) => ({ id, title, url }))];
           if (searchOk) {
             await db.from("verdict_cache").upsert({ input_hash: inputHash, result, created_at: new Date().toISOString() });
           }
