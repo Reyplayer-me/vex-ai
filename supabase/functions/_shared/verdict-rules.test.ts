@@ -1,6 +1,6 @@
 // Run with: deno test supabase/functions/_shared/verdict-rules.test.ts
 import { assert, assertEquals, assertThrows } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { buildResult, cleanProducts, combineVotes, founderCurrency, listRiskRivals, mentions, placeInBand, precheck, priceBacked, scoreIdea, showsPrice } from "./verdict-rules.ts";
+import { buildResult, cleanProducts, combineVotes, founderCurrency, listRiskRivals, mentions, ownSitePage, placeInBand, precheck, priceBacked, scoreIdea, showsPrice, weaklyLinked } from "./verdict-rules.ts";
 
 const sources = [
   { id: "C1", title: "MealPrep Pal - student meal planner", url: "https://mealpreppal.example/", content: "MealPrep Pal plans cheap weekly meals." },
@@ -311,4 +311,37 @@ Deno.test("only rivals the risks really name are added, once each, and never mor
 Deno.test("nothing is listed when the search failed", () => {
   const before = buildResult(raw([], { top_risks: newsRisks }), [], false);
   assertEquals(listRiskRivals(before, [{ name: "Ground News" }], []), { result: before, unsourced: [] });
+});
+
+Deno.test("only links to pages about a product count as weak", () => {
+  const link = (name: string, url: string) => ({ name, url, pricing: "", pricing_url: null, difference: "" });
+  const store = "https://apps.apple.com/app/the-balanced-news/id1";
+  const list = [
+    link("Ground News", "https://www.facebook.com/fb-answers/news-apps"),
+    link("AllSides", "https://www.allsides.com/blog/yahoo"),
+    link("The Balanced News", store),
+    link("Google News", "https://news.google.com/"),
+    link("Tidy", "https://gettidy.example/"),
+    link("Google", "https://apps.apple.com/app/other/id2"),
+  ];
+  const titles = [{ id: "C1", title: "The Balanced News App - App Store", url: store, content: "" }];
+  assertEquals(weaklyLinked(list, titles, [{ name: "Tidy", host: "gettidy.example" }]), ["Ground News", "Google"]);
+});
+
+Deno.test("a product's own site must match its name and the idea's subject", () => {
+  const page = (title: string, url: string, content = "") => ({ title, url, content });
+  const find = (name: string, pages: ReturnType<typeof page>[], products: { name: string; host: string }[] = []) =>
+    ownSitePage(name, pages, "news app for immigrants", products)?.url ?? null;
+  const home = page("Ground News", "https://ground.news/");
+  assertEquals(find("Ground News", [page("Ground News blog", "https://ground.news/blog/a"), home]), home.url);
+  assertEquals(find("Google News", [page("Google News", "https://news.google.com/")]), "https://news.google.com/");
+  assertEquals(find("Metro", [page("Metro", "https://metro.co.uk/", "UK news.")]), "https://metro.co.uk/");
+  // Someone else's site: a review, a longer name, a hosted blog, or a company that only shares the name.
+  assertEquals(find("Ground News", [page("Ground News review", "https://reviews.example/ground-news")]), null);
+  assertEquals(find("Arrived", [page("Arrived Homes", "https://arrivedhomes.com/", "News on homes.")]), null);
+  assertEquals(find("Arrived", [page("Arrived", "https://arrived.wordpress.com/", "News.")]), null);
+  assertEquals(find("Arrived", [page("Arrived", "https://arrived.com/", "Invest in rental homes with our app.")]), null);
+  // The shortlisted domain is the only one accepted when there is one.
+  const arrived = [{ name: "Arrived", host: "arrived.example" }];
+  assertEquals(find("Arrived", [page("Arrived", "https://arrived.com/", "News."), page("Arrived", "https://arrived.example/")], arrived), "https://arrived.example/");
 });

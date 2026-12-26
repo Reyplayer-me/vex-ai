@@ -118,9 +118,9 @@ function load(file: string, names: string[], deps: Record<string, unknown> = {})
 }
 
 // Bilingual news feed, 24 Dec 2026: the risks named Ground News, the list didn't.
-async function newsRun(groundNewsExists: boolean) {
+async function newsRun(groundNewsExists: boolean, ownSite?: { title: string; url: string; content: string }[] | null) {
   const vex = load("vex.ts", ["asData", "clampScore", "cleanList", "cleanText", "corsHeaders", "DATA_RULE", "fail", "friendly", "MONEY_RULE", "VexError"]);
-  const rules = load("verdict-rules.ts", ["buildResult", "cleanProducts", "combineVotes", "listRiskRivals", "mentions", "precheck", "showsPrice"], vex);
+  const rules = load("verdict-rules.ts", ["buildResult", "cleanProducts", "combineVotes", "listRiskRivals", "mentions", "ownSitePage", "precheck", "showsPrice", "weaklyLinked"], vex);
   const page = (name: string, url: string) => ({ title: name, url, content: `${name} is a news app.` });
   const pages = [page("Echosphere", "https://echosphere.example/"), page("Calm Brief", "https://calmbrief.example/"), page("Google News", "https://news.google.com/")];
   const queries: string[] = [];
@@ -151,6 +151,11 @@ async function newsRun(groundNewsExists: boolean) {
       : board,
     webSearch: async (q: string) => {
       queries.push(q);
+      // ownSite: the first searches find only an article; this is what the own-site search returns.
+      if (ownSite !== undefined) {
+        if (q.endsWith("official website")) return ownSite;
+        return [...pages, { ...page("Ground News", "https://www.facebook.com/fb-answers/news-apps"), title: "Facebook" }];
+      }
       return !q.startsWith("Ground News") ? pages : groundNewsExists ? [page("Ground News", "https://ground.news/")] : [];
     },
     webExtract: async () => [],
@@ -188,5 +193,24 @@ describe("quick-verdict rivals named in the risks", () => {
   test("a rival no search can back is not listed", async () => {
     const { result } = await newsRun(false);
     expect(result.competitors.map((c: { name: string }) => c.name)).toEqual(["Echosphere", "Calm Brief", "Google News"]);
+  });
+});
+
+describe("quick-verdict competitor links", () => {
+  const home = { title: "Ground News", url: "https://ground.news/", content: "Compare how news outlets cover a story." };
+  const ground = (r: { competitors: { name: string; url: string }[] }) => r.competitors.find((c) => c.name === "Ground News")?.url;
+  test("a rival found only in an article is linked to its own site", async () => {
+    const { result, lookups } = await newsRun(true, [home]);
+    expect(lookups).toEqual(["Ground News bilingual news feed official website"]); // one extra search, only for the weak link
+    expect(ground(result)).toBe("https://ground.news/");
+    expect(result.sources.at(-1)).toEqual({ id: "N1", title: "Ground News", url: "https://ground.news/" });
+    expect(quickVerdictSchema.safeParse(result).error).toBeUndefined();
+  });
+  test("the article link stays when the search fails or finds no own site", async () => {
+    for (const found of [null, [], [{ ...home, url: "https://reviews.example/ground-news" }]]) {
+      const { result } = await newsRun(true, found);
+      expect(ground(result)).toBe("https://www.facebook.com/fb-answers/news-apps");
+      expect(result.sources.some((s: { id: string }) => s.id.startsWith("N"))).toBe(false);
+    }
   });
 });

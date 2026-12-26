@@ -378,3 +378,44 @@ export function listRiskRivals<R extends Pick<Result, "top_risks" | "competitors
   const competitors = list.filter((c) => keep.has(c));
   return { result: { ...result, competitors, competitors_status: competitors.length ? "verified" : result.competitors_status }, unsourced };
 }
+
+// A product's own store listing is as good a link as its site.
+const STORES = new Set(["apps.apple.com", "play.google.com", "chromewebstore.google.com"]);
+
+/** Stricter than isOwnSite: the domain must be exactly the name, so "Arrived" isn't linked to arrivedhomes.com. */
+function domainIsName(name: string, host: string) {
+  const labels = host.split(".");
+  const suffix = labels.at(-1)!.length === 2 && ["co", "com", "net", "org"].includes(labels.at(-2)!) ? 2 : 1;
+  const base = labels.slice(0, -suffix).reverse(); // news.google.com reads "google news"
+  return [host, base.join("")].some((form) => squash(form) === squash(name));
+}
+
+const onOwnDomain = (name: string, url: string, products: Product[]) =>
+  products.some((p) => p.host && squash(p.name) === squash(name)) ? isOwnSite(name, url, products) : domainIsName(name, hostOf(url));
+
+/** Names of competitors whose link is only a page about them, not their own site or store listing. */
+export function weaklyLinked(competitors: Competitor[], sources: SearchResult[], products: Product[] = []) {
+  return competitors.filter((c) => {
+    if (isOwnSite(c.name, c.url, products) || onOwnDomain(c.name, c.url, products)) return false;
+    const title = sources.find((r) => r.url === c.url)?.title ?? "";
+    return !(STORES.has(hostOf(c.url)) && namings(c.name, title).length > 0);
+  }).map((c) => c.name);
+}
+
+const GENERIC = new Set(["app", "apps", "tool", "tools", "platform", "software", "service", "online", "website", "with", "that", "from", "your"]);
+
+/**
+ * The page on the product's own site among these results, or null. It's always a page the search
+ * returned, never a guessed address. Unless the shortlist already gave the product's domain, the
+ * page must also share a subject word with the idea: another company can have the same name.
+ */
+export function ownSitePage<R extends Pick<SearchResult, "title" | "url" | "content">>(
+  name: string, found: R[], topic: string, products: Product[] = [],
+): R | null {
+  const confirmed = products.some((p) => p.host && squash(p.name) === squash(name));
+  const subjects = wordsOf(topic).filter((w) => w.length > 3 && !GENERIC.has(w));
+  const own = found.filter((r) => mentions(name, r) && onOwnDomain(name, r.url, products) &&
+    (confirmed || subjects.some((w) => namings(w, `${r.title} ${r.content}`).length > 0)));
+  const depth = (r: R) => new URL(r.url).pathname.split("/").filter(Boolean).length;
+  return own.sort((a, b) => depth(a) - depth(b))[0] ?? null; // nearest the home page
+}
