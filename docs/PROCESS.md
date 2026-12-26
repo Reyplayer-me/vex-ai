@@ -11,9 +11,20 @@ Last updated: 2026-12-26
 - **Product:** a founder types a startup idea. Five AI advisors (CEO, Execution Officer, Risk Analyst, Psychologist, Industry Expert) search the web for real competitors, score the idea on four sub-scores and give a verdict: **PROCEED, PIVOT or KILL**. Live at https://vexai.win (also https://vex-ai.lovable.app)
 - **Access:** open to everyone. The free verdict needs no signup (3 runs a day per visitor, 10 when signed in). From 2026-12-06 the full report also opens with no signup; signing in is only offered afterwards, to save the report.
 - **Pricing:** free during beta. A $9 full report is planned. **Current focus is usage, not payment.**
-- **Stack:** Vite + React + Tailwind/shadcn front end on Lovable; Supabase (Postgres, auth, edge functions) for the backend; Lovable AI gateway for model calls. Live at **https://vexai.win** (Cloudflare Pages, auto-deploys every push to `main`). Lovable also syncs from `main`; its copy (`vex-ai.lovable.app`) and the backend functions update from Lovable, where **Publish** still applies.
+- **Stack:** Vite + React + Tailwind/shadcn front end on Lovable; Supabase (Postgres, auth, edge functions) for the backend; OpenRouter for model calls since 20 Dec, with the Lovable AI gateway as the fallback. Live at **https://vexai.win** (Cloudflare Pages, auto-deploys every push to `main`). Lovable also syncs from `main`; its copy (`vex-ai.lovable.app`) and the backend functions update from Lovable, where **Publish** still applies.
 
-### Funnel, last 30 days (from /admin on 2026-12-06)
+### Funnel, last 7 days (from /admin on 2026-12-25)
+
+| Step | Visitors |
+|---|---|
+| Visitors | 210 |
+| Ran an idea | 20 (84 runs) |
+| Saw a verdict | 17 |
+| Opened a full report | 4 |
+
+Our own runs are included, so real use is lower. Since 21 Dec, runs of the homepage examples are counted separately (`example_submitted`).
+
+### Funnel on 2026-12-06, last 30 days (before the sign-in wall was removed)
 
 | Step | Visitors |
 |---|---|
@@ -50,9 +61,19 @@ Idea submissions include our own outreach runs, so real organic usage is lower t
 | 7 Dec | **Search and AI discoverability on vexai.win:** two static guides (how to validate a startup idea; 12-question checklist) plus a guides index, readable without JavaScript, with Article/FAQ/breadcrumb markup and linked from the footer, sitemap and `llms.txt`. New share image (`og.png`, replacing the waitlist one) and Vex favicon. Search Console domain property for vexai.win: sitemap submitted, indexing requested for the homepage and both guides. Cloudflare: www.vexai.win now 301-redirects to vexai.win; no AI crawlers blocked; Crawler Hints on (tells Bing and other IndexNow engines when pages change). Favicon on vexai.win is the Vex icon; lovable.app keeps Lovable's until the next Lovable Publish. Uneed: eligible for the free line now that Vex has its own domain, but the line is paused until 1 Jan. |
 | 8 Dec | **Google sign-in on vexai.win:** the button went to Vex's own 404 page because Lovable's OAuth path `/~oauth/*` only exists on Lovable's hosting. `public/_redirects` now forwards it (both `~` and `%7E` forms) to vex-ai.lovable.app. Lovable's broker (oauth.lovable.app) answers 403 on both addresses, in a real browser too and to a plain request, before Google is reached; vexai.win's forward is not the cause. Auth page copy no longer says sign-in unlocks full reports. |
 | 8 Dec | **Google sign-in fixed:** Vex now has its own Google OAuth client (set in Lovable Cloud → Users → Settings → Google) and `src/lib/google-auth.ts` calls `supabase.auth.signInWithOAuth` directly, returning to `/auth/callback` on the same site. Lovable's shared broker is no longer used. `https://vexai.win/**` is in the auth Redirect URLs. Legal: Cookie Policy page, cookie settings button, fuller Privacy and Terms, sign-up notice. |
+| 8 Dec | **Contact address on our own domain** for support, forwarded to the founder's inbox. |
+| 9 Dec | Footer: Fazier badge (needed for its free launch) and a link to AssetScope, by the same maker. |
+| 10 Dec | **One-click example ideas on the homepage**, so visitors can see a verdict without typing. |
+| 12 Dec | Clearer privacy note under the submit button. |
+| 12–13 Dec | **The full report asks the founder's stage** (just an idea / building it / already live) and shapes its advice to it. The coding question became optional. |
+| 16 Dec | **The free verdict asks the stage too.** A founder with a live app pointed out that it was scored as if it still had to be built. |
+| 19–20 Dec | **Outage:** the AI provider refused requests (429/402), so visitors saw "the board is busy" and no idea could be run. Fixed on 20 Dec by moving AI calls to **OpenRouter**, with a backup model and data collection refused. |
+| 20 Dec | **Sign-up fixed:** a rejected password now gets the real reason instead of a generic error, only its length is checked, email verification is required, and the check-your-email screen has a resend button and a working way back to login. |
+| 21 Dec | **Analytics:** homepage example runs are counted as `example_submitted`, no longer as people running their own idea. |
 | 22 Dec | **Competitor search rebuilt** (`quick-verdict`): searches direct rivals and, separately, the mainstream tools buyers already use; shortlists up to 4 real products and reads their own pricing pages (Tavily Extract); shows a price only when a source for that product contains every figure; keeps the founder's currency. Live check on 4 ideas: 12 competitors, 10 with prices (the 3 ideas run just before had 8 competitors, 2 with prices). Uses about 4 to 6 Tavily credits a run instead of 3. The site accepts at most 3 competitors per verdict. |
 | 22 Dec | **Three-vote board and a buyer-worded search:** Vex also searches in the buyer's own words, and the board scores each idea three times. The score is the average; KILL needs all three votes and PROCEED needs most of them (`combineVotes`). Live check: a split board (4.9, 3, 4.9) gave 4.3 PIVOT, and the dog-walking marketplace is still a KILL (3.3). Rewording an idea can still change which rivals are found, and so the verdict (one of three rewordings got 3.1). About 5 to 7 Tavily credits and three board calls a run. |
 | 22 Dec | **Security check green again:** react-router 7, vite 6, zod 4 and patched packages; the secret scan allows the exact new Supabase publishable key and nothing else. |
+| 23 Dec | Google sign-in shows the real reason when the return page fails. |
 | 26 Dec | **Rivals named in the risks are now listed as competitors** (`listRiskRivals`): a news-feed verdict named Ground News in its risks but not in its competitor list. The risks were free text, while the list keeps 3 products, drops any without a search result, and could come from a different vote. Rivals named in the risks now get a place first; one our searches missed is looked up by name (up to 3 extra Tavily searches, only when needed) and listed only if a result names it. Redeployed 26 Dec. Live check on 3 news ideas: every rival named in the risks was listed with a link; none of them needed the by-name lookup. |
 | 26 Dec | **Competitors link to their own site** (`weaklyLinked`, `ownSitePage`): in that live check Ground News was listed, but linked to a Facebook page about news apps, because its own site wasn't in the results. Vex now searches for the site of any competitor linked only to a page about it (one Tavily search each, at most 3 a run). The link must be a page the search returned, on a domain that matches the name (or the shortlisted domain), and about the idea's subject, since another company can share a name. Otherwise the old link stays. Redeployed 26 Dec. Live check, one run of the bias-flagging news idea: Ground News now links to ground.news, found by the new search. BiasScanner kept its research-paper link because no matching site was found, and AllSides still links to a post on its own blog, which counts as its own site. |
 
@@ -72,6 +93,41 @@ Marketing runs from a separate local workspace (not in this repo) with a playboo
 | Daily outreach | 4 PM | Replies to comments, finds 20–30 founders who posted an idea in public, runs their idea through Vex, drafts helpful replies/emails, writes a report. Sends only on "send it". |
 | Nightly report | 10 PM | End-of-day summary. |
 | Weekly growth report | Mon 10 AM | Read-only funnel report: posts, engagement, clicks, leads, replies, sign-ups, the biggest bottleneck, and at most one new experiment. |
+
+### Launches and listings
+
+| Site | Status on 2026-12-25 |
+|---|---|
+| Indie Hackers product page | Live since 7 Dec |
+| AlternativeTo | Live since 9 Dec |
+| SaaSHub | Live since 9 Dec, 0 reviews |
+| Peerlist | Launched 14 Dec, 4 upvotes |
+| Product Hunt | Launched 16 Dec: 1 point, 2 followers, no outside comments |
+| FutureTools | Submitted 7 Dec, last known as waiting for review |
+| Uneed (free line) | Planned for 1 Jan 2027 |
+| Fazier | Planned for 12 Jan 2027 |
+| TinyLaunch | Planned for 18 Jan 2027 |
+
+Paid listings are skipped.
+
+### Animated reel series (from 2026-12-22)
+
+Short vertical 3D animations made in Blender and Remotion, starring our own blocky fox. They never mention Vex: they are there to entertain, teach one founder lesson and end unfinished, so people want the next one. Each series has its own look and its own schedule; only the fox is shared.
+
+| Series | Idea | Days |
+|---|---|---|
+| Idea Court | The fox is a judge and founders put their ideas on trial | Mon, Thu |
+| Night Shift | The fox takes late-night calls from founders with a monster problem | Tue, Fri |
+| Launch Day | A founder is stuck in a time loop on launch day, still with 0 users, and each loop tries one way to get the first one | Wed, from 30 Dec |
+
+Each series gets 6 episodes. Idea Court and Night Shift are compared on 19 Jan 2027; Launch Day ends on 3 Feb. The owner approves every script and every finished video.
+
+| Episode | Status on 2026-12-26 |
+|---|---|
+| Idea Court 1 | Posted 23 Dec on Instagram and Threads (41 s) |
+| Idea Court 2 | Posted 24 Dec on both (34 s) |
+| Night Shift 1 | Posted 26 Dec on both (65 s) |
+| Idea Court 3 | Script approved and shots built; voices and final render still to do. Planned for 28 Dec |
 
 ### Content: from ads to audience (changed 2026-12-05)
 
@@ -116,6 +172,18 @@ Memes and reactions carry no call to action. Formats are judged on follows, shar
 
 ---
 
+### Update, 7–25 December
+
+- **Real people running their own idea:** on 21 Dec, /admin showed 33 visitors who ran an idea in the last 7 days, about 28–31 of them after taking out our own tests. Together with the week before, the target of 30+ by 21 Dec was probably met. The caveat: the count includes an unknown share of homepage example runs.
+- **After the launch it dropped:** 302 visitors and 28 people running ideas on 17 Dec, the day after Product Hunt; about 20 visitors and 0–3 people a day on 22–25 Dec.
+- **Coming back:** about 2 return visits a day on 15–18 Dec. Weak evidence of repeat use.
+- **Programs:** 34 emailed, 1 personal reply (a no), 0 interested. Paused until January because terms had ended.
+- **Indie Hackers invites:** 114 founders invited to run their own idea (sprint finished 19 Dec). It is still the best channel: about 14% replied in the week of 14–20 Dec.
+- **Biggest drop-off:** visit → idea. On 17–18 Dec, 593 visitors led to 54 people running one (9%), up from 4% the week before.
+- **Founder feedback that changed the product:** the stage question (16 Dec) and listing rivals named in the risks (26 Dec).
+
+---
+
 ## 5. Key decisions and why
 
 | Date | Decision | Why |
@@ -131,6 +199,12 @@ Memes and reactions carry no call to action. Formats are judged on follows, shar
 | 2026-12-06 | Focus on usage, not payment; remove the sign-in wall before the full report | 0 of 43 verdict viewers signed in; we need people using Vex first. |
 | 2026-12-07 | **Business bet:** programs (incubators, accelerators, universities) are the likeliest payers; individual founders get the free product. Long-term vision added: builder workspace, then builders ↔ investors (section 6a) | Vex on Vex said PIVOT 5.1: a $9 one-off report won't sustain; recurring workflow or program licensing would. |
 | 2026-12-07 | **Change plans:** launch week on launch sites/directories (8–12 Dec), Product Hunt on 16 Dec, invite founders to run their own idea, reach university clubs and accelerators, cut posting to 2–3 a week on Threads and Instagram | 13 days of daily posts on new accounts brought ~0 engagement or visits; we had never actually launched. Target: 30+ real people running their own idea by 21 Dec, or rethink who Vex is for. |
+| 2026-12-20 | Move AI calls to OpenRouter | The Lovable credits ran out right after the launch peak and stopped every run. |
+| 2026-12-20 | Require email verification, but be lenient on passwords | Real addresses matter; strict password rules were blocking sign-ups. |
+| 2026-12-21 | Count example runs separately | They were inflating the number of people running their own idea. |
+| 2026-12-22 | Average three votes; KILL only when all three agree | One unlucky run shouldn't kill an idea. |
+| 2026-12-22 | Make animated story series with our own mascot | Product videos brought almost no visits; stories with strong hooks and unfinished endings give people a reason to follow. |
+| 2026-12-23 | Run all three series for 6 episodes each, then compare on 19 Jan | Enough episodes to compare before putting in more time. |
 
 ---
 
@@ -140,6 +214,10 @@ Memes and reactions carry no call to action. Formats are judged on follows, shar
 - **Running ideas for people isn't the same as people using Vex.** Outreach reports got replies but no users; inviting founders to run their own idea is the next test.
 - **Lovable AI credits run out monthly.** When they do, runs fail with "connection dropped" and new pushes don't build. Check the Lovable billing page first.
 - **Platform limits:** Indie Hackers caps comments (40/hour, 60/day) and filters links; Threads replies max 500 characters; Reddit locks accounts that post in bursts; new HN accounts get auto-killed.
+- **Check the AI provider's credits before a launch.** The 19–20 Dec outage came right after the best two days so far, and some invited founders hit it.
+- **Listing sites alone brought little.** Product Hunt gave one spike and no comments.
+- **Many metrics couldn't be read.** App visits have no source and Instagram insights weren't available, so three of the first four experiments closed as inconclusive and one never ran.
+- **Quiet animated videos don't work.** They need loud sound, music that fits the mood, real emotion in voices and faces, and action in every scene.
 - **Instagram Trial Reels** are rejected for our app connection (Meta code 10); regular reels work.
 
 ---
@@ -170,16 +248,17 @@ Some users + no repeat use + programs interested → build stage 2 next. Repeat 
 
 ---
 
-## 7. Next steps (plan from 2026-12-07)
+## 7. Next steps (updated 2026-12-26)
 
-1. **Launch week, 8–12 Dec:** Uneed, Peerlist, Microlaunch, Fazier, TinyLaunch, FutureTools, BetaList, AlternativeTo, Indie Hackers product page. Each with its own tracked link.
-2. **Product Hunt, Wed 16 Dec.**
-3. **Invite, don't deliver:** outreach invites founders to run their own idea (tracked link) instead of sending them a report.
-4. **Groups of founders:** email 10–20 university entrepreneurship clubs, startup societies and small accelerators; offer Vex free to members or a live idea-roast session.
-5. **Less posting:** 2–3 posts a week on Threads and Instagram only; TikTok, X and Bluesky paused.
-6. **Checkpoint 21 Dec:** the three questions in section 6a decide what to build next (programs, builder workspace, or rethink).
-7. **Program emails are the main business test:** they ask whether a program would pilot Vex for its cohort, not only whether members can use it free.
-8. Still open: submit the sitemap in Google Search Console and Bing; fix the Google sign-in 403; source attribution for homepage runs.
+1. **Decide what the 21 Dec checkpoint means.** Users: very likely yes. Repeat use: weak. Program interest: none yet. By the table in section 6a that points to rethinking who Vex is for. No decision is recorded yet.
+2. **Lift visit → idea**, the biggest drop-off.
+3. **Deploy the competitor-link fix** from 26 Dec and check it live.
+4. **Animated series:** finish Idea Court 3, start Launch Day on 30 Dec, compare results on 19 Jan.
+5. **Programs:** start emailing again when terms begin in January, offering Vex as a ready-made class exercise instead of a tool.
+6. **Launches:** Uneed 1 Jan, Fazier 12 Jan, TinyLaunch 18 Jan.
+7. Still open: no source attribution for homepage runs.
+
+The 7 Dec plan (launch week, Product Hunt, invites instead of delivered reports, program emails) was carried out; results are in section 4.
 
 ---
 

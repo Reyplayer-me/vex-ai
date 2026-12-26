@@ -21,7 +21,7 @@ Vex gives structured opinions, not guarantees.
 ## Documentation
 
 - **[docs/PROCESS.md](docs/PROCESS.md): build and growth log.** Everything we've done on Vex:
-  product timeline, marketing system, funnel numbers, key decisions, lessons learned and next
+  product timeline, launches, marketing and video series, funnel numbers, key decisions, lessons learned and next
   steps. Update it whenever something ships or changes.
 - [docs/BETA_SETUP.md](docs/BETA_SETUP.md): migration, secrets, admin role, sample report and
   daily job.
