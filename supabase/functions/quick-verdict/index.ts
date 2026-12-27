@@ -6,14 +6,14 @@ import {
   aiToolCall, asData, cleanText, clientIp, corsHeaders, DATA_RULE, fail,
   friendly, getUser, hasAccess, isAdmin, MONEY_RULE, randomToken, salt, type SearchResult, serviceClient, sha256, VexError, webExtract, webSearch,
 } from "../_shared/vex.ts";
-import { buildResult, cleanProducts, type Competitor, combineVotes, listRiskRivals, mentions, ownSitePage, precheck, type Product, showsPrice, weaklyLinked } from "../_shared/verdict-rules.ts";
+import { buildResult, cleanProducts, type Competitor, combineVotes, listRiskRivals, MAX_SHORTLIST, mentions, ownSitePage, precheck, type Product, showsPrice, weaklyLinked } from "../_shared/verdict-rules.ts";
 import { RUN_LIMITS, runLimitPlan } from "../_shared/run-limits.ts";
 
 const MAX_IDEA = 1500;
 const MAX_AUDIENCE = 200;
 const CACHE_HOURS = 24;
 const BOARD_VOTES = 3; // the board scores each idea this many times; see combineVotes
-const PROMPT_VERSION = "v13"; // bump when scoring changes, so cached verdicts aren't reused
+const PROMPT_VERSION = "v14"; // bump when scoring changes, so cached verdicts aren't reused
 
 
 const SCREEN_SCHEMA = {
@@ -21,8 +21,8 @@ const SCREEN_SCHEMA = {
   properties: {
     status: { type: "string", enum: ["ok", "gibberish", "abusive", "not_an_idea"] },
     short_name: { type: "string", description: "3-8 word neutral description of the product" },
-    competitor_query: { type: "string", description: "web search query to find existing products that do this exact job. Name the job itself, e.g. 'software to chase overdue invoices', not the audience's general software such as 'CRM for agencies'" },
-    buyer_query: { type: "string", description: "what the buyer would type to get the result they want, in their own words and different from competitor_query, e.g. 'find shopify app ideas and market gaps tool'" },
+    competitor_query: { type: "string", description: "web search query to find existing products that do this exact job. Name the job itself, e.g. 'software to chase overdue invoices', not the audience's general software such as 'CRM for agencies'. Leave out who it is for: no industry, profession or company size" },
+    buyer_query: { type: "string", description: "what the buyer would type to get the result they want, in their own words and different from competitor_query, e.g. 'find shopify app ideas and market gaps tool'. Always say what the product does; naming only the audience finds pages about that trade instead of rivals" },
     current_tools_query: { type: "string", description: "web search query to find the mainstream software these buyers already use whose built-in features cover part of this job, e.g. 'accounting software with automatic invoice reminders'" },
     known_products: { type: "array", items: { type: "string" }, maxItems: 5, description: "names of real products you know that do this job or part of it: direct rivals first, then mainstream tools with it built in. Leave empty if unsure" },
     regulatory_query: { type: "string", description: "web search query for laws, licences or regulations that could apply" },
@@ -35,7 +35,7 @@ const SHORTLIST_SCHEMA = {
   properties: {
     products: {
       type: "array",
-      maxItems: 4,
+      maxItems: MAX_SHORTLIST,
       items: {
         type: "object",
         properties: {
@@ -194,11 +194,11 @@ async function findPrices(ideaBlock: string, found: WebResult[], known: string):
     const list = found.map((r) => `${asData(r.title)}\nURL: ${r.url}\n${asData(r.content)}`).join("\n\n");
     const picked = await aiToolCall<any>({
       model: "google/gemini-2.5-flash-lite",
-      system: `You shortlist the products a founder's idea really competes with.\n${DATA_RULE}\nPick up to 4 real software products or services, closest first: those whose main job is the same as this idea's, then at least one well-known mainstream tool these buyers already use that has part of this job built in, if one exists. Serving the same audience is not enough; the product must do the job. Use the search results and the possible products. Skip blogs, review sites, directories and agencies. Give the product's own website, never the page that mentions it.`,
+      system: `You shortlist the products a founder's idea really competes with.\n${DATA_RULE}\nPick up to ${MAX_SHORTLIST} real software products or services, closest first: those whose main job is the same as this idea's, then at least one well-known mainstream tool these buyers already use that has part of this job built in, if one exists. Serving the same audience is not enough; the product must do the job. Use the search results and the possible products. Skip blogs, review sites, directories and agencies, but when a guide or comparison sits on a product's own site, consider that product too. Give the product's own website, never the page that mentions it.`,
       user: `${ideaBlock}\n<search_results>\n${list}\n\nPossible products: ${asData(known) || "none"}\n</search_results>`,
       toolName: "shortlist_products",
       schema: SHORTLIST_SCHEMA,
-      maxTokens: 400,
+      maxTokens: 500,
       timeoutMs: 10_000,
       temperature: 0,
     });
@@ -313,14 +313,17 @@ serve(async (req) => {
           const known: string[] = Array.isArray(screen?.known_products)
             ? screen.known_products.map((n: unknown) => cleanText(n, 60)).filter((n: string | null): n is string => !!n).slice(0, 5)
             : [];
-          const [direct, wanted, tools, reg] = await Promise.all([
+          // "X alternatives" pages name rivals the other searches miss. X only decides where to look.
+          const alternativesTo = known[0] ? webSearch(`${known[0]} alternatives ${cleanText(screen?.short_name, 100) ?? ""}`.trim(), 6) : null;
+          const [direct, wanted, tools, alternatives, reg] = await Promise.all([
             webSearch(cleanText(screen?.competitor_query, 200) ?? `${screen?.short_name ?? ""} app competitors`, 8),
             webSearch(cleanText(screen?.buyer_query, 200) ?? `best ${screen?.short_name ?? ""} tool`, 8),
             webSearch(cleanText(screen?.current_tools_query, 200) ?? `${screen?.short_name ?? ""} built-in feature software`, 6),
+            alternativesTo,
             webSearch(cleanText(screen?.regulatory_query, 200) ?? `${screen?.short_name ?? ""} regulations`, 3),
           ]);
-          const searchOk = direct !== null || wanted !== null || tools !== null;
-          const comp = [...(direct ?? []), ...(wanted ?? []), ...(tools ?? [])].filter((r, i, all) => all.findIndex((x) => x.url === r.url) === i);
+          const searchOk = direct !== null || wanted !== null || tools !== null || alternatives !== null;
+          const comp = [...(direct ?? []), ...(wanted ?? []), ...(tools ?? []), ...(alternatives ?? [])].filter((r, i, all) => all.findIndex((x) => x.url === r.url) === i);
           const shortlist = searchOk ? await findPrices(ideaBlock, comp, known.join(", ")) : { products: [], pages: [] };
           const sources: SearchResult[] = [
             ...comp.map((r, i) => ({ ...r, id: `C${i + 1}` })),
