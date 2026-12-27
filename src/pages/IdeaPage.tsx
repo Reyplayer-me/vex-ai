@@ -7,7 +7,7 @@ import Footer from "@/components/landing/Footer";
 import { Button } from "@/components/ui/button";
 import { VerdictResult } from "@/components/verdict/VerdictResult";
 import { ShareVerdict } from "@/components/verdict/ShareVerdict";
-import { recallStage, recallTechnical, SaveReport, UnlockReport } from "@/components/verdict/UnlockReport";
+import { recallScoredStage, recallStage, recallTechnical, SaveReport, UnlockReport } from "@/components/verdict/UnlockReport";
 import { FullReportView } from "@/components/verdict/FullReportView";
 import { AssumptionsChecklist } from "@/components/verdict/AssumptionsChecklist";
 import { supabase } from "@/integrations/supabase/client";
@@ -168,7 +168,7 @@ const IdeaPage = () => {
         {status === "ready" && view && (
           <div className="space-y-6">
             <h1 className="sr-only">The board's verdict</h1>
-            <VerdictResult idea={view.idea} result={view.result} stage={recallStage(view.id) ?? "idea"} />
+            <VerdictResult idea={view.idea} result={view.result} stage={recallScoredStage(view.id)} />
             <ShareVerdict
               ideaId={view.id}
               idea={view.idea}

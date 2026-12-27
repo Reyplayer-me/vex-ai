@@ -11,7 +11,7 @@ import { runQuickVerdict, saveLocalRun, VexApiError, type RunStage } from "@/lib
 import { track } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 import type { FounderStage } from "@/types/verdict";
-import { rememberStage } from "./UnlockReport";
+import { rememberScoredStage, rememberStage } from "./UnlockReport";
 
 const MAX_IDEA = 1500;
 const MAX_AUDIENCE = 200;
@@ -71,6 +71,7 @@ export const IdeaForm = () => {
     try {
       const aud = audienceText.trim();
       const result = await runQuickVerdict(trimmed, aud, stageChoice, setStage);
+      rememberScoredStage(result.id, stageChoice);
       rememberStage(result.id, stageChoice); // preselects the same answer when they open the full report
       if (result.claimToken) saveLocalRun({ ...result, idea: trimmed, audience: aud });
       navigate(`/idea/${result.id}`, { state: { run: { ...result, idea: trimmed, audience: aud } } });

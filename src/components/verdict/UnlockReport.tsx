@@ -13,6 +13,7 @@ import type { FounderStage } from "@/types/verdict";
 
 const TECH_KEY = (id: string) => `vex-technical-${id}`;
 const STAGE_KEY = (id: string) => `vex-stage-${id}`;
+const SCORED_STAGE_KEY = (id: string) => `vex-stage-scored-${id}`;
 const STAGES: FounderStage[] = ["idea", "building", "live"];
 
 const store = (key: string, value: string) => {
@@ -43,10 +44,15 @@ export const forgetTechnical = (id: string) => {
   }
 };
 export const rememberStage = (id: string, stage: FounderStage) => store(STAGE_KEY(id), stage);
-export const recallStage = (id: string): FounderStage | null => {
-  const v = read(STAGE_KEY(id));
+const readStage = (key: string): FounderStage | null => {
+  const v = read(key);
   return STAGES.includes(v as FounderStage) ? (v as FounderStage) : null;
 };
+export const recallStage = (id: string) => readStage(STAGE_KEY(id));
+// The stage the verdict was scored for. Kept apart because the founder can pick another stage for the full report.
+export const rememberScoredStage = (id: string, stage: FounderStage) => store(SCORED_STAGE_KEY(id), stage);
+/** null = unknown (e.g. opened on another device). Runs from before this was stored use the report's stage. */
+export const recallScoredStage = (id: string) => readStage(SCORED_STAGE_KEY(id)) ?? recallStage(id);
 
 const STAGE_OPTIONS: { v: FounderStage; label: string }[] = [
   { v: "idea", label: "Just an idea" },
