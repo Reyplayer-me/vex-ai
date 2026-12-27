@@ -44,7 +44,7 @@ serve(async (req) => {
     const MAX_MESSAGES = 50;
     const MAX_MSG_LEN = 4000;
     if (!Array.isArray(messages) || messages.length === 0 || messages.length > MAX_MESSAGES ||
-        messages.some((m: any) => typeof m.content !== 'string' || m.content.length > MAX_MSG_LEN || typeof m.role !== 'string')) {
+        messages.some((m: { role?: unknown; content?: unknown }) => typeof m.content !== 'string' || m.content.length > MAX_MSG_LEN || typeof m.role !== 'string')) {
       return new Response(JSON.stringify({ error: "Invalid messages input" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
