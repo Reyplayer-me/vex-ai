@@ -121,8 +121,10 @@ function isOwnSite(name: string, url: string, products: Product[]) {
   return official ? host === official || host.endsWith(`.${official}`) : squash(host).startsWith(squash(name));
 }
 
+export const MAX_SHORTLIST = 6; // more than the 3 the site shows, so a close rival isn't cut before the board sees it
+
 /** Cleans the AI's shortlist: real-looking domains only, no duplicates. */
-export function cleanProducts(value: unknown, max = 4): Product[] {
+export function cleanProducts(value: unknown, max = MAX_SHORTLIST): Product[] {
   const seen = new Set<string>();
   const out: Product[] = [];
   for (const p of Array.isArray(value) ? value : []) {

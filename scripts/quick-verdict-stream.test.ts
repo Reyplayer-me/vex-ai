@@ -57,6 +57,7 @@ async function failedRun(failure: Error, refund: "ok" | "reject" | "error", capp
     VexError,
     webSearch: async () => [],
     buildResult: () => ({}),
+    MAX_SHORTLIST: 6,
     precheck: () => null,
     RUN_LIMITS: { anon: 3, user: 10, approved: 30 },
     runLimitPlan: () => capped ? { keys: ["test-key"], limits: [3] } : null,
@@ -120,7 +121,7 @@ function load(file: string, names: string[], deps: Record<string, unknown> = {})
 // Bilingual news feed, 24 Dec 2026: the risks named Ground News, the list didn't.
 async function newsRun(groundNewsExists: boolean, ownSite?: { title: string; url: string; content: string }[] | null) {
   const vex = load("vex.ts", ["asData", "clampScore", "cleanList", "cleanText", "corsHeaders", "DATA_RULE", "fail", "friendly", "MONEY_RULE", "VexError"]);
-  const rules = load("verdict-rules.ts", ["buildResult", "cleanProducts", "combineVotes", "listRiskRivals", "mentions", "ownSitePage", "precheck", "showsPrice", "weaklyLinked"], vex);
+  const rules = load("verdict-rules.ts", ["buildResult", "cleanProducts", "combineVotes", "listRiskRivals", "MAX_SHORTLIST", "mentions", "ownSitePage", "precheck", "showsPrice", "weaklyLinked"], vex);
   const page = (name: string, url: string) => ({ title: name, url, content: `${name} is a news app.` });
   const pages = [page("Echosphere", "https://echosphere.example/"), page("Calm Brief", "https://calmbrief.example/"), page("Google News", "https://news.google.com/")];
   const queries: string[] = [];
@@ -150,6 +151,7 @@ async function newsRun(groundNewsExists: boolean, ownSite?: { title: string; url
       : toolName === "shortlist_products" ? { products: [] }
       : board,
     webSearch: async (q: string) => {
+      if (q.includes(" alternatives ")) return []; // covered by its own tests below
       queries.push(q);
       // ownSite: the first searches find only an article; this is what the own-site search returns.
       if (ownSite !== undefined) {
@@ -212,5 +214,89 @@ describe("quick-verdict competitor links", () => {
       expect(ground(result)).toBe("https://www.facebook.com/fb-answers/news-apps");
       expect(result.sources.some((s: { id: string }) => s.id.startsWith("N"))).toBe(false);
     }
+  });
+});
+
+// Two real misses from 27 Dec 2026. Privyr: no search found it. FlowSavvy: found, then left off a shortlist of four.
+async function rivalRun({ known, alternatives, shortlist = [] }: { known: string[]; alternatives: { title: string; url: string; content: string }[] | null; shortlist?: string[] }) {
+  const vex = load("vex.ts", ["asData", "clampScore", "cleanList", "cleanText", "corsHeaders", "DATA_RULE", "fail", "friendly", "MONEY_RULE", "VexError"]);
+  const rules = load("verdict-rules.ts", ["buildResult", "cleanProducts", "combineVotes", "listRiskRivals", "MAX_SHORTLIST", "mentions", "ownSitePage", "precheck", "showsPrice", "weaklyLinked"], vex);
+  const queries: string[] = [];
+  const prompts: Record<string, string> = {};
+  let handler: ((req: Request) => Promise<Response>) | undefined;
+  const query: Record<string, unknown> = {
+    maybeSingle: async () => ({ data: null }),
+    upsert: async () => ({ error: null }),
+    single: async () => ({ data: { id: "test-id", created_at: "2026-12-27" }, error: null }),
+  };
+  for (const step of ["select", "eq", "gte", "insert"]) query[step] = () => query;
+  const dependencies = {
+    ...vex,
+    ...rules,
+    serve: (callback: typeof handler) => { handler = callback; },
+    aiToolCall: async ({ toolName, user }: { toolName: string; user: string }) => {
+      prompts[toolName] = user;
+      if (toolName === "prepare_research") return { status: "ok", short_name: "lead alert app", known_products: known };
+      if (toolName === "shortlist_products") return { products: shortlist.map((name) => ({ name, domain: "" })) };
+      return {
+        band: "needs_change",
+        scores: { problem_clarity: 7, market_demand: 7, execution_difficulty: 5, differentiation: 5 },
+        one_liner: "Speed to lead matters.",
+        top_risks: ["Free tools exist.", "Low loyalty.", "Meta can change its rules."],
+        rivals_in_risks: [],
+        killer_question: "Why not a free alert?",
+        competitors: [{ name: "Privyr", source_id: "C2", pricing: "", difference: "x" }],
+        confidence: "high",
+      };
+    },
+    webSearch: async (q: string) => {
+      queries.push(q);
+      if (q.includes(" alternatives ")) return alternatives;
+      return [{ title: "Roofing leads", url: "https://roofing.example/", content: "Leads for roofers." }];
+    },
+    webExtract: async () => [],
+    clientIp: () => "test-ip",
+    getUser: async () => null,
+    hasAccess: async () => false,
+    isAdmin: async () => false,
+    randomToken: () => "test-token",
+    salt: () => "test-salt",
+    sha256: async () => "test-hash",
+    serviceClient: () => ({ from: () => query }),
+    RUN_LIMITS: {},
+    runLimitPlan: () => null,
+  };
+  new Function(...Object.keys(dependencies), handlerSource)(...Object.values(dependencies));
+  const response = await handler!(new Request("https://example.test/quick-verdict", {
+    method: "POST",
+    body: JSON.stringify({ idea: "An app that sends ad leads to your phone", audience: "roofers", visitorId: "test-visitor" }),
+  }));
+  const last = (await response.text()).trim().split("\n\n").at(-1) ?? "";
+  expect(last).toStartWith("event: result");
+  const { result } = JSON.parse(last.match(/^data: (.+)$/m)![1]);
+  expect(quickVerdictSchema.safeParse(result).error).toBeUndefined();
+  return { result, queries, prompts };
+}
+
+describe("quick-verdict wider rival search", () => {
+  const privyr = { title: "LeadsBridge alternatives", url: "https://lists.example/leadsbridge", content: "Privyr sends instant lead alerts." };
+  test("a rival named only on an alternatives page is listed", async () => {
+    const { result, queries } = await rivalRun({ known: ["LeadsBridge", "Zapier"], alternatives: [privyr] });
+    expect(queries.filter((q) => q.includes("alternatives"))).toEqual(["LeadsBridge alternatives lead alert app"]); // one search only
+    expect(result.competitors.map((c: { name: string }) => c.name)).toEqual(["Privyr"]);
+  });
+  test("no known rival means no alternatives search", async () => {
+    const { result, queries } = await rivalRun({ known: [], alternatives: [privyr] });
+    expect(queries.some((q) => q.includes("alternatives"))).toBe(false);
+    expect(result.competitors).toEqual([]);
+  });
+  test("a failed alternatives search doesn't stop the verdict", async () => {
+    const { result } = await rivalRun({ known: ["LeadsBridge"], alternatives: null });
+    expect(result.verdict).toBe("PIVOT");
+  });
+  test("the board sees a fifth and sixth shortlisted product", async () => {
+    const names = ["Dayrail", "Lifestack", "Motion", "Reclaim", "FlowSavvy", "Morgen"];
+    const { prompts } = await rivalRun({ known: [], alternatives: null, shortlist: [...names, "Seventh"] });
+    expect(prompts.board_verdict).toContain(`Likely closest products: ${names.join(", ")}\n`);
   });
 });

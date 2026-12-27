@@ -182,7 +182,7 @@ Deno.test("keeps the founder's currency without touching competitor prices", () 
   assertEquals(r.top_risks[0], "£9 per meeting is high");
 });
 
-Deno.test("cleans the shortlist: bare domains, no repeats, at most four", () => {
+Deno.test("cleans the shortlist: bare domains, no repeats, at most six", () => {
   assertEquals(
     cleanProducts([
       { name: "Xero", domain: "https://www.xero.com/us/pricing" },
@@ -192,8 +192,13 @@ Deno.test("cleans the shortlist: bare domains, no repeats, at most four", () => 
       { name: "", domain: "a.com" },
       { name: "B", domain: "b.io" },
       { name: "C", domain: "c.io" },
+      { name: "D", domain: "d.io" },
+      { name: "E", domain: "e.io" },
     ]),
-    [{ name: "Xero", host: "xero.com" }, { name: "Odd", host: "" }, { name: "IP", host: "" }, { name: "B", host: "b.io" }],
+    [
+      { name: "Xero", host: "xero.com" }, { name: "Odd", host: "" }, { name: "IP", host: "" },
+      { name: "B", host: "b.io" }, { name: "C", host: "c.io" }, { name: "D", host: "d.io" },
+    ],
   );
   assertEquals(cleanProducts("nope"), []);
 });
