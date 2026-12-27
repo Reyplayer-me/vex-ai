@@ -1,6 +1,6 @@
 // Run with: deno test supabase/functions/_shared/verdict-rules.test.ts
 import { assert, assertEquals, assertThrows } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { buildResult, cleanProducts, combineVotes, founderCurrency, listRiskRivals, mentions, ownSitePage, placeInBand, precheck, priceBacked, scoreIdea, showsPrice, weaklyLinked } from "./verdict-rules.ts";
+import { buildResult, cleanProducts, combineVotes, founderCurrency, listRiskRivals, mentions, ownSitePage, placeInBand, precheck, priceBacked, scoreIdea, showsPrice, statedDomain, weaklyLinked } from "./verdict-rules.ts";
 
 const sources = [
   { id: "C1", title: "MealPrep Pal - student meal planner", url: "https://mealpreppal.example/", content: "MealPrep Pal plans cheap weekly meals." },
@@ -349,4 +349,12 @@ Deno.test("a product's own site must match its name and the idea's subject", () 
   // The shortlisted domain is the only one accepted when there is one.
   const arrived = [{ name: "Arrived", host: "arrived.example" }];
   assertEquals(find("Arrived", [page("Arrived", "https://arrived.com/", "News."), page("Arrived", "https://arrived.example/")], arrived), "https://arrived.example/");
+});
+
+Deno.test("finds the address a page states for a product, only when it is exactly the name", () => {
+  const page = (content: string) => [{ title: "Ground News", url: "https://wiki.example/", content }];
+  assertEquals(statedDomain("Ground News", page("Parent: Snapwise. Website: www.ground.news Launched: 2018")), "ground.news");
+  assertEquals(statedDomain("Ground News", page("See https://ground.news/about.")), "ground.news");
+  assertEquals(statedDomain("Ground News", page("Mail hi@ground.news or visit groundnewsreviews.com")), null);
+  assertEquals(statedDomain("Morgen", page("Website: www.ground.news")), null);
 });

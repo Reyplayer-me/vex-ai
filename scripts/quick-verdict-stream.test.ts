@@ -121,7 +121,7 @@ function load(file: string, names: string[], deps: Record<string, unknown> = {})
 // Bilingual news feed, 24 Dec 2026: the risks named Ground News, the list didn't.
 async function newsRun(groundNewsExists: boolean, ownSite?: { title: string; url: string; content: string }[] | null) {
   const vex = load("vex.ts", ["asData", "clampScore", "cleanList", "cleanText", "corsHeaders", "DATA_RULE", "fail", "friendly", "MONEY_RULE", "VexError"]);
-  const rules = load("verdict-rules.ts", ["buildResult", "cleanProducts", "combineVotes", "listRiskRivals", "MAX_SHORTLIST", "mentions", "ownSitePage", "precheck", "showsPrice", "weaklyLinked"], vex);
+  const rules = load("verdict-rules.ts", ["addPrices", "buildResult", "cleanProducts", "combineVotes", "listRiskRivals", "MAX_SHORTLIST", "mentions", "ownSitePage", "precheck", "showsPrice", "statedDomain", "weaklyLinked"], vex);
   const page = (name: string, url: string) => ({ title: name, url, content: `${name} is a news app.` });
   const pages = [page("Echosphere", "https://echosphere.example/"), page("Calm Brief", "https://calmbrief.example/"), page("Google News", "https://news.google.com/")];
   const queries: string[] = [];
@@ -151,7 +151,7 @@ async function newsRun(groundNewsExists: boolean, ownSite?: { title: string; url
       : toolName === "shortlist_products" ? { products: [] }
       : board,
     webSearch: async (q: string) => {
-      if (q.includes(" alternatives ")) return []; // covered by its own tests below
+      if (q.includes(" alternatives ") || q.includes(" pricing plans ")) return []; // covered by their own tests below
       queries.push(q);
       // ownSite: the first searches find only an article; this is what the own-site search returns.
       if (ownSite !== undefined) {
@@ -218,9 +218,13 @@ describe("quick-verdict competitor links", () => {
 });
 
 // Two real misses from 27 Dec 2026. Privyr: no search found it. FlowSavvy: found, then left off a shortlist of four.
-async function rivalRun({ known, alternatives, shortlist = [] }: { known: string[]; alternatives: { title: string; url: string; content: string }[] | null; shortlist?: string[] }) {
+type Page = { title: string; url: string; content: string };
+async function rivalRun({ known, alternatives, shortlist = [], prices = [], priceSearch = [], siteSearch = [], extract = {} }: {
+  known: string[]; alternatives: Page[] | null; shortlist?: string[];
+  prices?: unknown; priceSearch?: Page[] | null; siteSearch?: Page[] | null; extract?: Record<string, string>;
+}) {
   const vex = load("vex.ts", ["asData", "clampScore", "cleanList", "cleanText", "corsHeaders", "DATA_RULE", "fail", "friendly", "MONEY_RULE", "VexError"]);
-  const rules = load("verdict-rules.ts", ["buildResult", "cleanProducts", "combineVotes", "listRiskRivals", "MAX_SHORTLIST", "mentions", "ownSitePage", "precheck", "showsPrice", "weaklyLinked"], vex);
+  const rules = load("verdict-rules.ts", ["addPrices", "buildResult", "cleanProducts", "combineVotes", "listRiskRivals", "MAX_SHORTLIST", "mentions", "ownSitePage", "precheck", "showsPrice", "statedDomain", "weaklyLinked"], vex);
   const queries: string[] = [];
   const prompts: Record<string, string> = {};
   let handler: ((req: Request) => Promise<Response>) | undefined;
@@ -238,6 +242,10 @@ async function rivalRun({ known, alternatives, shortlist = [] }: { known: string
       prompts[toolName] = user;
       if (toolName === "prepare_research") return { status: "ok", short_name: "lead alert app", known_products: known };
       if (toolName === "shortlist_products") return { products: shortlist.map((name) => ({ name, domain: "" })) };
+      if (toolName === "read_prices") {
+        if (prices instanceof Error) throw prices;
+        return { prices };
+      }
       return {
         band: "needs_change",
         scores: { problem_clarity: 7, market_demand: 7, execution_difficulty: 5, differentiation: 5 },
@@ -252,9 +260,11 @@ async function rivalRun({ known, alternatives, shortlist = [] }: { known: string
     webSearch: async (q: string) => {
       queries.push(q);
       if (q.includes(" alternatives ")) return alternatives;
+      if (q.includes(" pricing plans ")) return priceSearch;
+      if (q.endsWith("official website")) return siteSearch;
       return [{ title: "Roofing leads", url: "https://roofing.example/", content: "Leads for roofers." }];
     },
-    webExtract: async () => [],
+    webExtract: async (urls: string[]) => urls.filter((url) => extract[url]).map((url) => ({ url, content: extract[url] })),
     clientIp: () => "test-ip",
     getUser: async () => null,
     hasAccess: async () => false,
@@ -298,5 +308,42 @@ describe("quick-verdict wider rival search", () => {
     const names = ["Dayrail", "Lifestack", "Motion", "Reclaim", "FlowSavvy", "Morgen"];
     const { prompts } = await rivalRun({ known: [], alternatives: null, shortlist: [...names, "Seventh"] });
     expect(prompts.board_verdict).toContain(`Likely closest products: ${names.join(", ")}\n`);
+  });
+});
+
+describe("quick-verdict second look for prices and sites", () => {
+  const list = { title: "LeadsBridge alternatives", url: "https://lists.example/leadsbridge", content: "Privyr sends instant lead alerts." };
+  const review = { title: "Privyr pricing", url: "https://reviews.example/privyr", content: "Privyr Pro is $22 per user per month." };
+  const about = { title: "Privyr", url: "https://wiki.example/privyr", content: "Privyr is a lead app. Website: www.privyr.com Founded 2018." };
+  const run = (more: object) => rivalRun({ known: ["LeadsBridge"], alternatives: [list], ...more });
+  const rival = (r: { competitors: { name: string; url: string; pricing: string; pricing_url: string | null }[] }) => r.competitors[0];
+
+  test("a missing price is looked up, read and linked to its source", async () => {
+    const { result } = await run({ priceSearch: [review], prices: [{ name: "Privyr", pricing: "$22/user/month", source_id: "E1" }] });
+    expect(rival(result)).toMatchObject({ pricing: "$22/user/month", pricing_url: review.url });
+    expect(result.sources.some((s: { url: string }) => s.url === review.url)).toBe(true);
+  });
+  test("a price its source doesn't show, or shows for another product, is refused", async () => {
+    const other = { title: "Zapier pricing", url: "https://reviews.example/zapier", content: "Zapier is $22 per month." };
+    for (const [page, pricing] of [[review, "$19.99/month"], [other, "$22/month"]] as const) {
+      const { result } = await run({ priceSearch: [page], prices: [{ name: "Privyr", pricing, source_id: "E1" }] });
+      expect(rival(result)).toMatchObject({ pricing: "Pricing not found in search results", pricing_url: null });
+    }
+  });
+  test("a failed second look doesn't stop the verdict", async () => {
+    for (const more of [{ priceSearch: null, siteSearch: null }, { priceSearch: [review], prices: new Error("busy") }]) {
+      const { result } = await run(more);
+      expect(rival(result)).toMatchObject({ name: "Privyr", url: list.url, pricing_url: null });
+    }
+  });
+  test("an address stated on a page about the rival is read, then linked", async () => {
+    const { result } = await run({ siteSearch: [about], extract: { "https://privyr.com": "Privyr sends every lead to your phone with an instant alert." } });
+    expect(rival(result).url).toBe("https://privyr.com");
+  });
+  test("a stated address that can't be read or is about something else isn't linked", async () => {
+    for (const extract of [{}, { "https://privyr.com": "Privyr is a Danish bakery." }]) {
+      const { result } = await run({ siteSearch: [about], extract });
+      expect(rival(result).url).toBe(list.url);
+    }
   });
 });

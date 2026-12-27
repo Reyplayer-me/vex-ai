@@ -6,14 +6,14 @@ import {
   aiToolCall, asData, cleanText, clientIp, corsHeaders, DATA_RULE, fail,
   friendly, getUser, hasAccess, isAdmin, MONEY_RULE, randomToken, salt, type SearchResult, serviceClient, sha256, VexError, webExtract, webSearch,
 } from "../_shared/vex.ts";
-import { buildResult, cleanProducts, type Competitor, combineVotes, listRiskRivals, MAX_SHORTLIST, mentions, ownSitePage, precheck, type Product, showsPrice, weaklyLinked } from "../_shared/verdict-rules.ts";
+import { addPrices, buildResult, cleanProducts, type Competitor, combineVotes, listRiskRivals, MAX_SHORTLIST, mentions, ownSitePage, precheck, type Product, showsPrice, statedDomain, weaklyLinked } from "../_shared/verdict-rules.ts";
 import { RUN_LIMITS, runLimitPlan } from "../_shared/run-limits.ts";
 
 const MAX_IDEA = 1500;
 const MAX_AUDIENCE = 200;
 const CACHE_HOURS = 24;
 const BOARD_VOTES = 3; // the board scores each idea this many times; see combineVotes
-const PROMPT_VERSION = "v14"; // bump when scoring changes, so cached verdicts aren't reused
+const PROMPT_VERSION = "v15"; // bump when scoring changes, so cached verdicts aren't reused
 
 
 const SCREEN_SCHEMA = {
@@ -47,6 +47,26 @@ const SHORTLIST_SCHEMA = {
     },
   },
   required: ["products"],
+};
+
+const PRICE_SCHEMA = {
+  type: "object",
+  properties: {
+    prices: {
+      type: "array",
+      maxItems: 3,
+      items: {
+        type: "object",
+        properties: {
+          name: { type: "string", description: "product name exactly as given" },
+          pricing: { type: "string", description: "the price copied exactly as the source shows it, under 60 characters: free plan if there is one, then the main paid plan, e.g. 'Free plan; Pro $20/user/month billed yearly'. Empty if no source shows it" },
+          source_id: { type: "string", description: "id of the one source that shows every figure in pricing" },
+        },
+        required: ["name", "pricing", "source_id"],
+      },
+    },
+  },
+  required: ["prices"],
 };
 
 const VERDICT_SCHEMA = {
@@ -223,6 +243,55 @@ async function findPrices(ideaBlock: string, found: WebResult[], known: string):
   }
 }
 
+/**
+ * The product's own site. A search usually returns it; when it only returns pages about the
+ * product that state its address, that address is read and must pass the same check.
+ */
+async function findSite(name: string, topic: string, products: Product[]): Promise<WebResult | null> {
+  const found = (await webSearch(`${name} ${topic} official website`, 5)) ?? [];
+  const page = ownSitePage(name, found, topic, products);
+  if (page) return page;
+  const host = statedDomain(name, found);
+  if (!host) return null;
+  const home = (await webExtract([`https://${host}`], `what ${name} is`)).map((r) => ({ ...r, title: name }));
+  return ownSitePage(name, home, topic, products);
+}
+
+/**
+ * Second try for listed competitors without a price: the board can overlook a price it was
+ * shown, and not every product keeps its prices at /pricing. Returns the competitors and the
+ * sources it used. Never throws: a verdict without a price is better than no verdict.
+ */
+async function findMissingPrices(competitors: Competitor[], known: SearchResult[]): Promise<{ competitors: Competitor[]; used: WebResult[] }> {
+  const missing = competitors.filter((c) => !c.pricing_url);
+  if (missing.length === 0) return { competitors, used: [] };
+  try {
+    const evidence = (await Promise.all(missing.map(async (c) => {
+      const shows = (r: WebResult) => mentions(c.name, r) && showsPrice(r.content);
+      // Pages titled "<name> pricing page" were read from the product's own site.
+      const own = known.filter((r) => r.title === `${c.name} pricing page` && shows(r));
+      const found = own.length ? [] : ((await webSearch(`${c.name} pricing plans cost per month`, 4)) ?? []).filter(shows);
+      return [...new Set([...own, ...found, ...known.filter(shows)])].slice(0, 4);
+    }))).flat().filter((r, i, all) => all.findIndex((x) => x.url === r.url) === i).map((r, i) => ({ ...r, id: `E${i + 1}` }));
+    if (evidence.length === 0) return { competitors, used: [] };
+    const read = await aiToolCall<any>({
+      model: "google/gemini-2.5-flash-lite",
+      system: `You read product prices from web pages.\n${DATA_RULE}\nFor each product, copy its current price from one source, using the same figures and currency. Prefer the product's own site, then the source with the most recent date. Never use another product's price, convert, calculate or guess.`,
+      user: `Products: ${asData(missing.map((c) => c.name).join(", "))}\n<search_results>\n${evidence.map((r) => `[${r.id}] ${asData(r.title)}\nURL: ${r.url}\n${asData(r.content)}`).join("\n\n")}\n</search_results>`,
+      toolName: "read_prices",
+      schema: PRICE_SCHEMA,
+      maxTokens: 400,
+      timeoutMs: 10_000,
+      temperature: 0,
+    });
+    const priced = addPrices(competitors, read?.prices, evidence);
+    return { competitors: priced, used: evidence.filter((r) => priced.some((c, i) => c !== competitors[i] && c.pricing_url === r.url)) };
+  } catch (err) {
+    console.error("quick-verdict: second price lookup failed", err instanceof VexError ? err.detail : err instanceof Error ? err.name : err);
+    return { competitors, used: [] };
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   if (req.method !== "POST") return fail("invalid_input");
@@ -376,10 +445,12 @@ serve(async (req) => {
           // Some competitors link to an article about them because their own site wasn't in the results: look for it.
           const weak = weaklyLinked(result.competitors, [...sources, ...extra], shortlist.products);
           const topic = cleanText(screen?.short_name, 100) ?? "";
-          const sites = await Promise.all(weak.map(async (name) =>
-            ownSitePage(name, (await webSearch(`${name} ${topic} official website`, 5)) ?? [], topic, shortlist.products)));
-          result.competitors = result.competitors.map((c: Competitor) => ({ ...c, url: sites[weak.indexOf(c.name)]?.url ?? c.url }));
-          for (const site of sites) {
+          const [sites, prices] = await Promise.all([
+            Promise.all(weak.map((name) => findSite(name, topic, shortlist.products))),
+            findMissingPrices(result.competitors, [...sources, ...extra]),
+          ]);
+          result.competitors = prices.competitors.map((c: Competitor) => ({ ...c, url: sites[weak.indexOf(c.name)]?.url ?? c.url }));
+          for (const site of [...sites, ...prices.used]) {
             if (site && ![...sources, ...extra].some((r) => r.url === site.url)) extra.push({ ...site, id: `N${extra.length + 1}` });
           }
           result.sources = [...verdict.sources, ...extra.map(({ id, title, url }) => ({ id, title, url }))];
