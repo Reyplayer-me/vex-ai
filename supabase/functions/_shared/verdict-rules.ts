@@ -189,7 +189,7 @@ export function founderCurrency(idea: string, sources: Pick<SearchResult, "conte
     });
 }
 
-const NO_PRICE = "Pricing not found in search results";
+export const NO_PRICE = "Pricing not found in search results";
 
 const MAX_COMPETITORS = 3; // the site refuses a verdict with more
 
@@ -420,4 +420,31 @@ export function ownSitePage<R extends Pick<SearchResult, "title" | "url" | "cont
     (confirmed || subjects.some((w) => namings(w, `${r.title} ${r.content}`).length > 0)));
   const depth = (r: R) => new URL(r.url).pathname.split("/").filter(Boolean).length;
   return own.sort((a, b) => depth(a) - depth(b))[0] ?? null; // nearest the home page
+}
+
+/**
+ * The product's own domain when a result about it states it ("Website: ground.news"), or null.
+ * Only a lead: the page still has to be read and pass ownSitePage before anyone links to it.
+ */
+export function statedDomain(name: string, found: Pick<SearchResult, "title" | "url" | "content">[]) {
+  for (const r of found) {
+    if (!mentions(name, r)) continue;
+    for (const [, domain] of r.content.matchAll(/(?<![\w@.-])(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,24})(?![\w-])/gi)) {
+      const host = domain.toLowerCase().replace(/^www\./, "");
+      if (domainIsName(name, host)) return host;
+    }
+  }
+  return null;
+}
+
+/** Adds prices read from `sources` to competitors that have none. A price its source doesn't back is ignored. */
+export function addPrices(competitors: Competitor[], read: unknown, sources: SearchResult[]): Competitor[] {
+  const rows = (Array.isArray(read) ? read : []) as any[];
+  return competitors.map((c) => {
+    if (c.pricing_url) return c;
+    const row = rows.find((p) => squash(String(p?.name ?? "")) === squash(c.name));
+    const price = cleanText(row?.pricing, 120);
+    const source = sources.find((r) => r.id === String(row?.source_id ?? "").trim());
+    return price && source && priceBacked(price, c.name, source) ? { ...c, pricing: price, pricing_url: source.url } : c;
+  });
 }
