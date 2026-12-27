@@ -47,6 +47,14 @@ const SUBSCORES: { key: keyof QuickVerdict["scores"]; label: string; hint?: stri
   { key: "differentiation", label: "Differentiation" },
 ];
 
+// A live product is scored on how hard it is to operate, sell and grow (STAGE_RULES in quick-verdict), so say so.
+// null = we don't know which stage it was scored for: use wording that holds for all of them.
+const difficultyCopy = (stage: FounderStage | null) => {
+  if (stage === "live") return { label: "Difficulty to run and grow", hint: "not to build; higher = harder" };
+  if (stage === null) return { hint: "from where you are now; higher = harder" };
+  return {};
+};
+
 const ScoreRow = ({ label, hint, value, inverted }: { label: string; hint?: string; value: number; inverted?: boolean }) => {
   const good = inverted ? 10 - value : value;
   const color = good >= 6.5 ? "bg-verdict-proceed" : good >= 4 ? "bg-verdict-pivot" : "bg-verdict-kill";
@@ -82,7 +90,7 @@ const QUESTION_TITLE: Record<FounderStage, string> = {
   live: "The question to answer next",
 };
 
-export const VerdictResult = ({ idea, result, stage = "idea" }: { idea: string; result: QuickVerdict; stage?: FounderStage }) => {
+export const VerdictResult = ({ idea, result, stage = "idea" }: { idea: string; result: QuickVerdict; stage?: FounderStage | null }) => {
   const style = VERDICT_STYLE[result.verdict];
   return (
     <div className="space-y-4">
@@ -108,9 +116,10 @@ export const VerdictResult = ({ idea, result, stage = "idea" }: { idea: string; 
 
       <Card>
         <div className="space-y-4">
-          {SUBSCORES.map((s) => (
-            <ScoreRow key={s.key} label={s.label} hint={s.hint} value={result.scores[s.key]} inverted={s.key === "execution_difficulty"} />
-          ))}
+          {SUBSCORES.map(({ key, ...copy }) => {
+            const inverted = key === "execution_difficulty";
+            return <ScoreRow key={key} {...copy} {...(inverted && difficultyCopy(stage))} value={result.scores[key]} inverted={inverted} />;
+          })}
         </div>
       </Card>
 
@@ -129,7 +138,7 @@ export const VerdictResult = ({ idea, result, stage = "idea" }: { idea: string; 
       )}
 
       <Card className="border-advisor-risk/40">
-        <CardTitle icon={HelpCircle}>{QUESTION_TITLE[stage]}</CardTitle>
+        <CardTitle icon={HelpCircle}>{QUESTION_TITLE[stage ?? "idea"]}</CardTitle>
         <p className="text-lg font-medium text-foreground">{result.killer_question}</p>
         <p className="mt-2 text-xs text-muted-foreground">From the Risk Analyst</p>
       </Card>

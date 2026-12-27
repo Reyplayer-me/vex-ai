@@ -8,28 +8,47 @@ export const VERDICT_COLORS: Record<Verdict, string> = {
 
 const SITE = "vexai.win";
 
+/** Shortens to at most `max` characters, ending on a whole word. */
 export const shortenIdea = (idea: string, max = 80) => {
   const flat = idea.replace(/\s+/g, " ").trim();
-  return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
+  const chars = [...flat]; // by character, so an emoji is never cut in half
+  if (chars.length <= max) return flat;
+  const limit = max - 1; // room for the ellipsis
+  const space = chars.lastIndexOf(" ", limit);
+  // One very long word (a URL, say) would leave almost nothing: cut inside it instead.
+  const end = space >= limit / 2 ? space : limit;
+  return `${chars.slice(0, end).join("").replace(/[\s,;:.–—-]+$/, "")}…`;
 };
 
-function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number) {
-  const words = text.split(" ");
+/** Splits text into lines that fit `maxWidth`. Text past `maxLines` is dropped, ending on a whole word. */
+export function wrap(ctx: Pick<CanvasRenderingContext2D, "measureText">, text: string, maxWidth: number, maxLines: number) {
+  const fits = (s: string) => ctx.measureText(s).width <= maxWidth;
   const lines: string[] = [];
   let line = "";
-  for (const word of words) {
+  for (const word of text.split(" ")) {
     const test = line ? `${line} ${word}` : word;
-    if (ctx.measureText(test).width > maxWidth && line) {
-      lines.push(line);
-      line = word;
-    } else {
+    if (fits(test)) {
       line = test;
+      continue;
+    }
+    if (line) lines.push(line);
+    line = "";
+    // Only a word wider than a whole line is ever split.
+    for (const char of word) {
+      if (line && !fits(line + char)) {
+        lines.push(line);
+        line = "";
+      }
+      line += char;
     }
   }
   if (line) lines.push(line);
   if (lines.length > maxLines) {
     lines.length = maxLines;
-    lines[maxLines - 1] = `${lines[maxLines - 1].replace(/\s+\S*$/, "")}…`;
+    let last = lines[maxLines - 1];
+    while (!fits(`${last}…`) && last.includes(" ")) last = last.replace(/\s+\S*$/, "");
+    while (!fits(`${last}…`) && last) last = [...last].slice(0, -1).join("");
+    lines[maxLines - 1] = `${last.replace(/[\s,;:.–—-]+$/, "")}…`;
   }
   return lines;
 }
