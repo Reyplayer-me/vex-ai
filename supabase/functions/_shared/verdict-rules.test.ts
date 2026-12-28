@@ -1,6 +1,6 @@
 // Run with: deno test supabase/functions/_shared/verdict-rules.test.ts
 import { assert, assertEquals, assertThrows } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { buildResult, cleanProducts, combineVotes, founderCurrency, listRiskRivals, mentions, ownSitePage, placeInBand, precheck, priceBacked, scoreIdea, showsPrice, statedDomain, weaklyLinked } from "./verdict-rules.ts";
+import { addPrices, buildResult, cleanProducts, combineVotes, founderCurrency, isDated, listRiskRivals, mentions, ownSitePage, placeInBand, precheck, priceBacked, priceHolds, priceSources, scoreIdea, showsPrice, statedDomain, weaklyLinked } from "./verdict-rules.ts";
 
 const sources = [
   { id: "C1", title: "MealPrep Pal - student meal planner", url: "https://mealpreppal.example/", content: "MealPrep Pal plans cheap weekly meals." },
@@ -357,4 +357,36 @@ Deno.test("finds the address a page states for a product, only when it is exactl
   assertEquals(statedDomain("Ground News", page("See https://ground.news/about.")), "ground.news");
   assertEquals(statedDomain("Ground News", page("Mail hi@ground.news or visit groundnewsreviews.com")), null);
   assertEquals(statedDomain("Morgen", page("Website: www.ground.news")), null);
+});
+
+// FlowSavvy, 28 Dec 2026: its own page said $14, a directory said $5, and the verdict showed $5.
+const flow = [
+  { id: "C1", title: "FlowSavvy Pricing 2026", url: "https://directory.example/flowsavvy", content: "FlowSavvy Pro is $5 per month billed yearly." },
+  { id: "P1", title: "FlowSavvy pricing page", url: "https://flowsavvy.app/pricing", content: "FlowSavvy Free: 5 task lists. Pro $14 USD per month, $10 USD per month billed yearly." },
+];
+
+Deno.test("a product's own pricing page beats a directory", () => {
+  const products = [{ name: "FlowSavvy", host: "flowsavvy.app" }];
+  assertEquals(priceSources("FlowSavvy", flow, products).map((r) => r.id), ["P1"]);
+  const price = (pricing: string, id: string) =>
+    buildResult(raw([{ name: "FlowSavvy", source_id: "C1", pricing, pricing_source_id: id, difference: "" }]), flow, true, "", products).competitors[0];
+  assertEquals(price("$5/month billed yearly", "C1").pricing_url, null); // "5 task lists" isn't a price
+  assertEquals([price("$14/month", "P1").pricing, price("$14/month", "P1").pricing_url], ["$14/month", "https://flowsavvy.app/pricing"]);
+  const [filled] = addPrices([price("$5/month billed yearly", "C1")], [{ name: "FlowSavvy", pricing: "$5/month", source_id: "C1" }], flow, products);
+  assertEquals(filled.pricing_url, null);
+});
+
+Deno.test("only an old year in the title or address makes a page dated", () => {
+  const page = (url: string, title = "") => isDated({ url: `https://a.example${url}`, title }, 2026);
+  assertEquals([page("/2009/10/01/bno-news"), page("/best", "Best apps (2020)")], [true, true]);
+  assertEquals([page("/2025/03/x"), page("/2020/x", "Updated for 2026"), page("/pricing"), page("/p/120091")], [false, false, false, false]);
+});
+
+Deno.test("without the product's own price, another site's price needs a second site that agrees", () => {
+  const site = (id: string, host: string, content: string) => ({ id, title: "FlowSavvy pricing", url: `https://${host}/flowsavvy`, content: `FlowSavvy ${content}` });
+  const [wrong, right, same] = [site("C1", "a.example", "Pro is $5"), site("C2", "b.example", "Pro is $14"), site("C3", "c.example", "Pro costs $14")];
+  const list = { id: "C4", title: "Best calendar apps", url: "https://d.example/best", content: "FlowSavvy is good. Motion is $29." };
+  assertEquals(priceHolds("$5/month", "FlowSavvy", wrong, [wrong, right, same]), false);
+  assertEquals(priceHolds("$14/month", "FlowSavvy", right, [wrong, right, same]), true);
+  assertEquals(priceHolds("$14/month", "FlowSavvy", right, [right, list]), true); // a list with other prices doesn't count as a second opinion
 });

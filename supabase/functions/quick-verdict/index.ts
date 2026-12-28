@@ -6,14 +6,14 @@ import {
   aiToolCall, asData, cleanText, clientIp, corsHeaders, DATA_RULE, fail,
   friendly, getUser, hasAccess, isAdmin, MONEY_RULE, randomToken, salt, type SearchResult, serviceClient, sha256, VexError, webExtract, webSearch,
 } from "../_shared/vex.ts";
-import { addPrices, buildResult, cleanProducts, type Competitor, combineVotes, listRiskRivals, MAX_SHORTLIST, mentions, ownSitePage, precheck, type Product, showsPrice, statedDomain, weaklyLinked } from "../_shared/verdict-rules.ts";
+import { addPrices, buildResult, cleanProducts, type Competitor, combineVotes, isOwnSite, listRiskRivals, MAX_SHORTLIST, mentions, ownSitePage, precheck, priceSources, type Product, showsPrice, statedDomain, weaklyLinked } from "../_shared/verdict-rules.ts";
 import { RUN_LIMITS, runLimitPlan } from "../_shared/run-limits.ts";
 
 const MAX_IDEA = 1500;
 const MAX_AUDIENCE = 200;
 const CACHE_HOURS = 24;
 const BOARD_VOTES = 3; // the board scores each idea this many times; see combineVotes
-const PROMPT_VERSION = "v15"; // bump when scoring changes, so cached verdicts aren't reused
+const PROMPT_VERSION = "v16"; // bump when scoring changes, so cached verdicts aren't reused
 
 
 const SCREEN_SCHEMA = {
@@ -60,7 +60,7 @@ const PRICE_SCHEMA = {
         properties: {
           name: { type: "string", description: "product name exactly as given" },
           pricing: { type: "string", description: "the price copied exactly as the source shows it, under 60 characters: free plan if there is one, then the main paid plan, e.g. 'Free plan; Pro $20/user/month billed yearly'. Empty if no source shows it" },
-          source_id: { type: "string", description: "id of the one source that shows every figure in pricing" },
+          source_id: { type: "string", description: "id of a source that shows every figure in pricing" },
         },
         required: ["name", "pricing", "source_id"],
       },
@@ -150,7 +150,7 @@ EVIDENCE RULES:
 - "Likely closest products" is a researcher's shortlist. List each one that a result really describes and that competes with this idea, unless a closer rival takes its place; aim for 3 competitors when the results support 3.
 - The founder sees top_risks next to the competitors list, so they must agree. Name at most 3 rivals across top_risks, and give each one that a result names a place in competitors. List every rival you name in rivals_in_risks.
 - P results are pricing pages and pricing searches. Look there for each competitor's price before writing "Pricing not found".
-- For prices, trust the product's own site over any other page.
+- For prices, use the product's own pricing page when a result shows one, never a directory or review instead. Never use a price from an old article.
 - Pricing must be stated in a search result; give its id as pricing_source_id. Otherwise write "Pricing not found".
 - If there are no usable results, return an empty competitors list.
 - Regulatory flags should reflect the regulatory search results or widely known law for the domain. Return an empty list if nothing applies.
@@ -262,21 +262,21 @@ async function findSite(name: string, topic: string, products: Product[]): Promi
  * shown, and not every product keeps its prices at /pricing. Returns the competitors and the
  * sources it used. Never throws: a verdict without a price is better than no verdict.
  */
-async function findMissingPrices(competitors: Competitor[], known: SearchResult[]): Promise<{ competitors: Competitor[]; used: WebResult[] }> {
+async function findMissingPrices(competitors: Competitor[], known: SearchResult[], products: Product[]): Promise<{ competitors: Competitor[]; used: WebResult[] }> {
   const missing = competitors.filter((c) => !c.pricing_url);
   if (missing.length === 0) return { competitors, used: [] };
   try {
     const evidence = (await Promise.all(missing.map(async (c) => {
-      const shows = (r: WebResult) => mentions(c.name, r) && showsPrice(r.content);
-      // Pages titled "<name> pricing page" were read from the product's own site.
-      const own = known.filter((r) => r.title === `${c.name} pricing page` && shows(r));
-      const found = own.length ? [] : ((await webSearch(`${c.name} pricing plans cost per month`, 4)) ?? []).filter(shows);
-      return [...new Set([...own, ...found, ...known.filter(shows)])].slice(0, 4);
+      const usable = (rs: WebResult[]) => priceSources(c.name, rs, products).filter((r) => showsPrice(r.content));
+      const seen = usable(known);
+      // Its own pricing page settles it; otherwise search again.
+      if (seen.some((r) => isOwnSite(c.name, r.url, products))) return seen.slice(0, 4);
+      return usable([...((await webSearch(`${c.name} pricing plans cost per month`, 4)) ?? []), ...known]).slice(0, 4);
     }))).flat().filter((r, i, all) => all.findIndex((x) => x.url === r.url) === i).map((r, i) => ({ ...r, id: `E${i + 1}` }));
     if (evidence.length === 0) return { competitors, used: [] };
     const read = await aiToolCall<any>({
       model: "google/gemini-2.5-flash-lite",
-      system: `You read product prices from web pages.\n${DATA_RULE}\nFor each product, copy its current price from one source, using the same figures and currency. Prefer the product's own site, then the source with the most recent date. Never use another product's price, convert, calculate or guess.`,
+      system: `You read product prices from web pages.\n${DATA_RULE}\nFor each product, copy its current price from one source, using the same figures and currency. Use the product's own site if it shows the price. Otherwise give the figures that at least two sources agree on, leaving out any that only one shows, and prefer recent sources. Never use another product's price, convert, calculate or guess.`,
       user: `Products: ${asData(missing.map((c) => c.name).join(", "))}\n<search_results>\n${evidence.map((r) => `[${r.id}] ${asData(r.title)}\nURL: ${r.url}\n${asData(r.content)}`).join("\n\n")}\n</search_results>`,
       toolName: "read_prices",
       schema: PRICE_SCHEMA,
@@ -284,7 +284,7 @@ async function findMissingPrices(competitors: Competitor[], known: SearchResult[
       timeoutMs: 10_000,
       temperature: 0,
     });
-    const priced = addPrices(competitors, read?.prices, evidence);
+    const priced = addPrices(competitors, read?.prices, evidence, products);
     return { competitors: priced, used: evidence.filter((r) => priced.some((c, i) => c !== competitors[i] && c.pricing_url === r.url)) };
   } catch (err) {
     console.error("quick-verdict: second price lookup failed", err instanceof VexError ? err.detail : err instanceof Error ? err.name : err);
@@ -447,7 +447,7 @@ serve(async (req) => {
           const topic = cleanText(screen?.short_name, 100) ?? "";
           const [sites, prices] = await Promise.all([
             Promise.all(weak.map((name) => findSite(name, topic, shortlist.products))),
-            findMissingPrices(result.competitors, [...sources, ...extra]),
+            findMissingPrices(result.competitors, [...sources, ...extra], shortlist.products),
           ]);
           result.competitors = prices.competitors.map((c: Competitor) => ({ ...c, url: sites[weak.indexOf(c.name)]?.url ?? c.url }));
           for (const site of [...sites, ...prices.used]) {
