@@ -2,15 +2,15 @@ import { X, Check } from "lucide-react";
 import AnimatedSection from "./AnimatedSection";
 
 const notFor = [
-  "People who want to hear their idea is great",
+  "People who only want to hear that it's great",
   "People who won't execute",
   "People who want vague advice",
 ];
 
 const forPeople = [
-  "Builders who want clarity",
-  "First-time founders who want an honest second opinion",
-  "People who would rather kill a bad idea in a minute than in a year",
+  "Founders with a live product who want to know what to fix next",
+  "Solo builders who want an honest second opinion",
+  "People with an idea who want to test it before they build",
 ];
 
 const NotForSection = () => {

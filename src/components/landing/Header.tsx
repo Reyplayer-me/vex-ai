@@ -46,7 +46,7 @@ const Header = () => {
             </Button>
           )}
           <Button asChild variant="cta" className="hidden h-11 rounded-full px-5 font-semibold sm:inline-flex">
-            <a href="/#test">Test my idea</a>
+            <a href="/#test">Try it free</a>
           </Button>
         </div>
       </div>

@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 import { FileText } from "lucide-react";
 import { IdeaForm } from "@/components/verdict/IdeaForm";
+import SampleVerdictCard from "./SampleVerdictCard";
+import { showsSampleVerdict } from "@/lib/homepage-test";
 
 const HeroSection = () => {
   return (
@@ -11,12 +13,13 @@ const HeroSection = () => {
 
       <div className="relative z-10 mx-auto max-w-2xl text-center">
         <h1 className="mb-4 text-balance text-3xl font-bold leading-tight text-foreground sm:text-5xl">
-          Tell us your startup idea. We'll tell you whether to build it or kill it.
+          Your product is live. Find out what to fix next.
         </h1>
         <p className="mx-auto mb-8 max-w-xl text-base text-muted-foreground sm:text-lg">
-          Five AI advisors check the web for real competitors, score your idea and tell you what could sink it.
+          Five AI advisors look up your real competitors, score your product and give you the one question to answer next. Still at the idea stage? That works too.
         </p>
 
+        {showsSampleVerdict() && <SampleVerdictCard />}
         <IdeaForm />
 
         <Link
