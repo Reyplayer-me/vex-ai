@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { db, requestFullReport, runQuickVerdict, VexApiError } from "@/lib/vex-api";
 import type { VexEvent } from "@/lib/analytics";
+import { HOMEPAGE_TEST, showsSampleVerdict } from "@/lib/homepage-test";
 import { cn } from "@/lib/utils";
 
 const FUNNEL: VexEvent[] = [
@@ -119,6 +120,52 @@ const WaitlistStats = ({ days }: { days: number }) => {
           </p>
         </>
       )}
+    </section>
+  );
+};
+
+// Experiment #6: visitors who ran their own idea, on days with and without the sample verdict.
+const HomepageTest = () => {
+  const [rows, setRows] = useState<{ day: string; visitors: number; ran: number }[] | null>(null);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    db.rpc("admin_homepage_days", { _from: HOMEPAGE_TEST.from, _to: HOMEPAGE_TEST.to }).then(({ data, error: e }) => {
+      if (e) setError(true);
+      else setRows(data ?? []);
+    });
+  }, []);
+
+  const arms = [
+    { label: "Sample verdict shown", on: true },
+    { label: "Not shown", on: false },
+  ].map((arm) => {
+    const days = (rows ?? []).filter((r) => showsSampleVerdict(Date.parse(r.day)) === arm.on);
+    const sum = (key: "visitors" | "ran") => days.reduce((n, r) => n + Number(r[key]), 0);
+    return { ...arm, days: days.length, visitors: sum("visitors"), ran: sum("ran") };
+  });
+
+  return (
+    <section className="mt-10">
+      <h2 className="mb-3 font-sans text-lg font-semibold text-foreground">Homepage test: sample verdict</h2>
+      {error && <p className="text-sm text-muted-foreground">Test results aren't available. Has the homepage test migration been applied?</p>}
+      {!error && rows && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {arms.map((a) => (
+            <div key={a.label} className="rounded-xl border border-border bg-card/60 p-5">
+              <p className="text-sm text-muted-foreground">{a.label}</p>
+              <p className="font-orbitron text-3xl font-bold text-foreground">{pct(a.ran, a.visitors)}</p>
+              <p className="text-xs text-muted-foreground">
+                {a.ran} of {a.visitors} homepage visitors ran their own, over {a.days} days
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="mt-2 text-xs text-muted-foreground">
+        Runs {HOMEPAGE_TEST.from} up to {HOMEPAGE_TEST.to}, switching at midnight UTC. Browsers that have opened /admin are left out.
+        Someone who visits on two days counts on both.
+      </p>
     </section>
   );
 };
@@ -495,6 +542,8 @@ const Admin = () => {
                 ))}
               </ul>
             </section>
+
+            <HomepageTest />
 
             <WaitlistAccess />
 

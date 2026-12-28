@@ -18,10 +18,32 @@ const MAX_AUDIENCE = 200;
 
 // Where the founder is, so the board judges a live product on growth, not on whether to build it.
 const FOUNDER_STAGES: { v: FounderStage; label: string }[] = [
-  { v: "idea", label: "Just an idea" },
-  { v: "building", label: "Building it" },
   { v: "live", label: "Already live" },
+  { v: "building", label: "Building it" },
+  { v: "idea", label: "Just an idea" },
 ];
+
+// The form speaks to where they are. Live comes first: founders with a launched product are who Vex is for.
+const STAGE_COPY: Record<FounderStage, { label: string; placeholder: string; audience: string; button: string }> = {
+  live: {
+    label: "What does your product do?",
+    placeholder: "e.g. An invoicing app for freelancers that chases late payments by email. Launched in October, 40 users, 3 paying $9 a month.",
+    audience: "e.g. freelance designers",
+    button: "Check my product (free, no signup)",
+  },
+  building: {
+    label: "What are you building?",
+    placeholder: "e.g. An app that matches dog owners in the same building so they can share walks and sitting.",
+    audience: "e.g. busy renters in big cities",
+    button: "Check what I'm building (free, no signup)",
+  },
+  idea: {
+    label: "Your startup idea",
+    placeholder: "e.g. An app that matches dog owners in the same building so they can share walks and sitting.",
+    audience: "e.g. busy renters in big cities",
+    button: "Test my idea (free, no signup)",
+  },
+};
 
 // One-click examples, so a visitor can see a real verdict without having an idea ready.
 const EXAMPLES = [
@@ -34,7 +56,7 @@ export const IdeaForm = () => {
   const navigate = useNavigate();
   const [idea, setIdea] = useState("");
   const [audience, setAudience] = useState("");
-  const [founderStage, setFounderStage] = useState<FounderStage>("idea");
+  const [founderStage, setFounderStage] = useState<FounderStage>("live");
   const [stage, setStage] = useState<RunStage | null>(null);
   const [error, setError] = useState<{ message: string; code: string } | null>(null);
   const [signedIn, setSignedIn] = useState(false);
@@ -61,7 +83,7 @@ export const IdeaForm = () => {
   const run = async (ideaText: string, audienceText: string, stageChoice: FounderStage = founderStage, isExample = false) => {
     const trimmed = ideaText.trim();
     if (trimmed.length < 15) {
-      setError({ code: "invalid_input", message: "Give us a bit more: what you want to build and who it's for." });
+      setError({ code: "invalid_input", message: "Give us a bit more: what it does and who it's for." });
       return;
     }
     setError(null);
@@ -84,17 +106,36 @@ export const IdeaForm = () => {
 
   if (stage) return <RunProgress stage={stage} />;
 
+  const copy = STAGE_COPY[founderStage];
+
   return (
     <form onSubmit={submit} className="space-y-4 rounded-xl border border-border bg-card/70 p-4 text-left backdrop-blur-sm sm:p-5">
+      <fieldset>
+        <legend className="mb-2 block text-sm text-foreground">Where are you with it?</legend>
+        <div className="grid grid-cols-3 gap-2">
+          {FOUNDER_STAGES.map((o) => (
+            <Button
+              key={o.v}
+              type="button"
+              variant="outline"
+              aria-pressed={founderStage === o.v}
+              onClick={() => setFounderStage(o.v)}
+              className={cn("h-11 px-2 text-sm", founderStage === o.v && "border-cta bg-cta/10")}
+            >
+              {o.label}
+            </Button>
+          ))}
+        </div>
+      </fieldset>
       <div>
         <Label htmlFor="idea" className="mb-2 block text-sm text-foreground">
-          Your startup idea
+          {copy.label}
         </Label>
         <Textarea
           id="idea"
           value={idea}
           onChange={(e) => setIdea(e.target.value.slice(0, MAX_IDEA))}
-          placeholder="e.g. An app that matches dog owners in the same building so they can share walks and sitting."
+          placeholder={copy.placeholder}
           rows={4}
           maxLength={MAX_IDEA}
           className="min-h-[120px] resize-y bg-background/60 text-base"
@@ -113,29 +154,11 @@ export const IdeaForm = () => {
           id="audience"
           value={audience}
           onChange={(e) => setAudience(e.target.value.slice(0, MAX_AUDIENCE))}
-          placeholder="e.g. busy renters in big cities"
+          placeholder={copy.audience}
           maxLength={MAX_AUDIENCE}
           className="h-12 bg-background/60 text-base"
         />
       </div>
-
-      <fieldset>
-        <legend className="mb-2 block text-sm text-foreground">Where are you with it?</legend>
-        <div className="grid grid-cols-3 gap-2">
-          {FOUNDER_STAGES.map((o) => (
-            <Button
-              key={o.v}
-              type="button"
-              variant="outline"
-              aria-pressed={founderStage === o.v}
-              onClick={() => setFounderStage(o.v)}
-              className={cn("h-11 px-2 text-sm", founderStage === o.v && "border-cta bg-cta/10")}
-            >
-              {o.label}
-            </Button>
-          ))}
-        </div>
-      </fieldset>
 
       {error && (
         <div role="alert" className="rounded-lg border border-verdict-kill/40 bg-verdict-kill/10 p-3 text-sm text-foreground">
@@ -149,20 +172,20 @@ export const IdeaForm = () => {
       )}
 
       <Button type="submit" variant="cta" size="xl" className="w-full whitespace-normal px-4 text-base font-semibold">
-        Test my idea (free, no signup)
+        {copy.button}
         <ArrowRight aria-hidden />
       </Button>
       <p className="flex items-start justify-center gap-2 text-center text-sm text-foreground/85">
         <Lock className="mt-0.5 h-4 w-4 shrink-0 text-cta" aria-hidden />
         <span>
-          Your idea stays private. We save it so you can reopen your report, it's never public unless you press Share, and we don't sell it or use it to train AI.{" "}
+          What you write stays private. We save it so you can reopen your report, it's never public unless you press Share, and we don't sell it or use it to train AI.{" "}
           <Link to="/privacy" className="whitespace-nowrap font-medium text-cta underline underline-offset-4">
             How we handle ideas
           </Link>
         </span>
       </p>
       <div className="text-center">
-        <p className="mb-2 text-xs text-muted-foreground">No idea handy? See the board judge one in about a minute:</p>
+        <p className="mb-2 text-xs text-muted-foreground">Just looking? See the board judge one in about a minute:</p>
         <div className="flex flex-wrap justify-center gap-2">
           {EXAMPLES.map((ex) => (
             <button

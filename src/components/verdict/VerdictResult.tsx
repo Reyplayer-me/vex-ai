@@ -8,6 +8,13 @@ export const VERDICT_STYLE: Record<Verdict, { text: string; border: string; bg: 
   KILL: { text: "text-verdict-kill", border: "border-verdict-kill", bg: "bg-verdict-kill/10", label: "Rethink it before you build" },
 };
 
+// "Build it" makes no sense for a product that already exists.
+const LIVE_LABEL: Record<Verdict, string> = {
+  PROCEED: "Keep going",
+  PIVOT: "Promising: sharpen it first",
+  KILL: "Rethink it before you build more",
+};
+
 export const VerdictStamp = ({ verdict, size = "lg" }: { verdict: Verdict; size?: "sm" | "lg" }) => {
   const s = VERDICT_STYLE[verdict];
   return (
@@ -97,7 +104,7 @@ export const VerdictResult = ({ idea, result, stage = "idea" }: { idea: string; 
       <Card className={cn("text-center", style.bg, style.border, "border")}>
         <p className="mb-4 line-clamp-3 text-sm text-muted-foreground">“{idea}”</p>
         <VerdictStamp verdict={result.verdict} />
-        <p className={cn("mt-3 text-sm font-semibold uppercase tracking-wide", style.text)}>{style.label}</p>
+        <p className={cn("mt-3 text-sm font-semibold uppercase tracking-wide", style.text)}>{stage === "live" ? LIVE_LABEL[result.verdict] : style.label}</p>
         <p className="mt-4 font-orbitron text-5xl font-extrabold text-foreground tabular-nums">
           {result.overall_score.toFixed(1)}
           <span className="text-2xl text-muted-foreground">/10</span>

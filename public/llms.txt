@@ -2,7 +2,7 @@
 
 > Vex is a free AI startup idea validator. You describe a startup or app idea in a sentence or two, and a board of five AI advisors searches the web for real competitors, scores the idea, and gives a verdict: PROCEED (build it), PIVOT (change it) or KILL (don't build it). No signup needed. Website: https://vexai.win
 
-Vex is for first-time founders, indie hackers and builders who want an honest second opinion before spending months on an idea. It is not for people who only want to hear that their idea is great.
+Vex is mainly for founders and indie hackers whose product is already live and who want to know what to fix next. It also works for products still being built and for ideas. It is not for people who only want to hear that their idea is great.
 
 ## What you get
 

@@ -2,7 +2,7 @@
 
 One place for everything we've done on Vex: what was built, how we market it, what the numbers say, and what we decided and why. **Add to it whenever something ships or changes** (see [How to keep this up to date](#how-to-keep-this-up-to-date)).
 
-Last updated: 2026-12-26
+Last updated: 2026-12-28
 
 ---
 
@@ -209,6 +209,8 @@ Memes and reactions carry no call to action. Formats are judged on follows, shar
 | 2026-12-22 | Average three votes; KILL only when all three agree | One unlucky run shouldn't kill an idea. |
 | 2026-12-22 | Make animated story series with our own mascot | Product videos brought almost no visits; stories with strong hooks and unfinished endings give people a reason to follow. |
 | 2026-12-23 | Run all three series for 6 episodes each, then compare on 19 Jan | Enough episodes to compare before putting in more time. |
+| 2026-12-28 | **Focus Vex on founders whose product is already live** ("what to fix next", not "should you build it"); ideas are still welcome | The 21 Dec checkpoint came out as "neither": little sign of repeat use and no program interest. Both founders confirmed to have run their own in the week of 21 Dec had a live product. |
+| 2026-12-28 | Homepage test (experiment #6): a finished sample verdict above the form on alternating UTC days, 30 Dec to 12 Jan | About 8% of homepage visitors run anything (11 of 141 in a week, our own runs included). |
 
 ---
 
