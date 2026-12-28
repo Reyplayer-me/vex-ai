@@ -496,6 +496,14 @@ export type Database = {
           visitors: number
         }[]
       }
+      admin_homepage_days: {
+        Args: { _from: string; _to: string }
+        Returns: {
+          day: string
+          ran: number
+          visitors: number
+        }[]
+      }
       admin_price_comments: {
         Args: { _since?: string }
         Returns: {

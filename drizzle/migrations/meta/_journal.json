@@ -57,6 +57,13 @@
       "when": 1795535104872,
       "tag": "0007_align_insert_policies_with_constraints",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798450685886,
+      "tag": "0008_homepage_test_stats",
+      "breakpoints": true
     }
   ]
 }
