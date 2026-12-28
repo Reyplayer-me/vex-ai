@@ -121,7 +121,7 @@ function load(file: string, names: string[], deps: Record<string, unknown> = {})
 // Bilingual news feed, 24 Dec 2026: the risks named Ground News, the list didn't.
 async function newsRun(groundNewsExists: boolean, ownSite?: { title: string; url: string; content: string }[] | null) {
   const vex = load("vex.ts", ["asData", "clampScore", "cleanList", "cleanText", "corsHeaders", "DATA_RULE", "fail", "friendly", "MONEY_RULE", "VexError"]);
-  const rules = load("verdict-rules.ts", ["addPrices", "buildResult", "cleanProducts", "combineVotes", "listRiskRivals", "MAX_SHORTLIST", "mentions", "ownSitePage", "precheck", "showsPrice", "statedDomain", "weaklyLinked"], vex);
+  const rules = load("verdict-rules.ts", ["addPrices", "buildResult", "cleanProducts", "combineVotes", "isOwnSite", "listRiskRivals", "MAX_SHORTLIST", "mentions", "ownSitePage", "precheck", "priceSources", "showsPrice", "statedDomain", "weaklyLinked"], vex);
   const page = (name: string, url: string) => ({ title: name, url, content: `${name} is a news app.` });
   const pages = [page("Echosphere", "https://echosphere.example/"), page("Calm Brief", "https://calmbrief.example/"), page("Google News", "https://news.google.com/")];
   const queries: string[] = [];
@@ -224,7 +224,7 @@ async function rivalRun({ known, alternatives, shortlist = [], prices = [], pric
   prices?: unknown; priceSearch?: Page[] | null; siteSearch?: Page[] | null; extract?: Record<string, string>;
 }) {
   const vex = load("vex.ts", ["asData", "clampScore", "cleanList", "cleanText", "corsHeaders", "DATA_RULE", "fail", "friendly", "MONEY_RULE", "VexError"]);
-  const rules = load("verdict-rules.ts", ["addPrices", "buildResult", "cleanProducts", "combineVotes", "listRiskRivals", "MAX_SHORTLIST", "mentions", "ownSitePage", "precheck", "showsPrice", "statedDomain", "weaklyLinked"], vex);
+  const rules = load("verdict-rules.ts", ["addPrices", "buildResult", "cleanProducts", "combineVotes", "isOwnSite", "listRiskRivals", "MAX_SHORTLIST", "mentions", "ownSitePage", "precheck", "priceSources", "showsPrice", "statedDomain", "weaklyLinked"], vex);
   const queries: string[] = [];
   const prompts: Record<string, string> = {};
   let handler: ((req: Request) => Promise<Response>) | undefined;
@@ -329,6 +329,11 @@ describe("quick-verdict second look for prices and sites", () => {
       const { result } = await run({ priceSearch: [page], prices: [{ name: "Privyr", pricing, source_id: "E1" }] });
       expect(rival(result)).toMatchObject({ pricing: "Pricing not found in search results", pricing_url: null });
     }
+  });
+  test("a price from an article dated years ago is refused", async () => {
+    const old = { ...review, url: "https://news.example/2009/10/01/privyr" };
+    const { result } = await run({ priceSearch: [old], prices: [{ name: "Privyr", pricing: "$22/user/month", source_id: "E1" }] });
+    expect(rival(result).pricing_url).toBeNull();
   });
   test("a failed second look doesn't stop the verdict", async () => {
     for (const more of [{ priceSearch: null, siteSearch: null }, { priceSearch: [review], prices: new Error("busy") }]) {

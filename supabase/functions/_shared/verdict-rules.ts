@@ -115,7 +115,7 @@ const properNamings = (name: string, text: string) =>
   namings(name, text).filter((m) => !/^\p{Lu}/u.test(name) || /^\p{Lu}/u.test(m.text));
 
 /** True when a result is on the product's own site. Uses the shortlisted domain when there is one, so a lookalike domain doesn't count. */
-function isOwnSite(name: string, url: string, products: Product[]) {
+export function isOwnSite(name: string, url: string, products: Product[]) {
   const host = hostOf(url);
   const official = products.find((p) => p.host && squash(p.name) === squash(name))?.host;
   return official ? host === official || host.endsWith(`.${official}`) : squash(host).startsWith(squash(name));
@@ -144,14 +144,48 @@ export const showsPrice = (text: string) => MONEY.test(text);
 const numbers = (text: string) =>
   (text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => String(Number(n.replace(/,/g, ""))));
 
-/** A price counts only when the source is about this product and shows every figure in it. */
+/** Amounts written with a currency sign: "$14" but not the 5 in "5 task lists". */
+const amounts = (text: string) =>
+  [...text.matchAll(/[$£€₹¥]\s{0,3}(\d[\d,]*(?:\.\d+)?)|(\d[\d,]*(?:\.\d+)?)\s?[€£₹]/g)].flatMap((m) => numbers(m[1] ?? m[2]));
+
+/** A price counts only when the source is about this product and shows every figure in it, as money where the price does. */
 export function priceBacked(price: string, name: string, source: SearchResult) {
   if (!mentions(name, source)) return false;
   const figures = numbers(price);
   if (figures.length === 0) return /\bfree\b/i.test(price) && /\bfree\b/i.test(source.content);
   const shown = new Set(numbers(source.content));
   const symbols: string[] = price.match(/[$£€₹¥]/g) ?? [];
-  return figures.every((n) => shown.has(n)) && symbols.every((s) => source.content.includes(s));
+  const money = new Set(amounts(source.content));
+  return figures.every((n) => shown.has(n)) && amounts(price).every((n) => money.has(n)) && symbols.every((s) => source.content.includes(s));
+}
+
+/** True when the newest year in a page's title or address is at least two years back: its prices are likely out of date. */
+export function isDated(source: Pick<SearchResult, "url"> & { title?: string }, year = new Date().getFullYear()) {
+  const years = `${source.title ?? ""} ${new URL(source.url).pathname}`.match(/(?<!\d)20[0-4]\d(?!\d)/g);
+  return !!years && Math.max(...years.map(Number)) < year - 1;
+}
+
+/**
+ * The sources a product's price may come from. When its own pricing page shows prices, only
+ * that page: directories are often wrong. Otherwise any page naming it that isn't dated.
+ */
+export function priceSources<R extends Pick<SearchResult, "url" | "content"> & { title?: string }>(name: string, sources: R[], products: Product[] = []): R[] {
+  const about = sources.filter((r) => mentions(name, r));
+  const own = about.filter((r) =>
+    /\/(pricing|prices|plans|subscribe|subscription)\/?$/i.test(new URL(r.url).pathname) && isOwnSite(name, r.url, products) && showsPrice(r.content));
+  return own.length ? own : about.filter((r) => !isDated(r));
+}
+
+/**
+ * True when `source` may vouch for this price. The product's own site is enough. Another site
+ * needs a second one that agrees, unless it's the only other site with a page on this product's price.
+ */
+export function priceHolds(price: string, name: string, source: SearchResult, sources: SearchResult[], products: Product[] = []) {
+  const allowed = priceSources(name, sources, products);
+  if (!allowed.includes(source) || !priceBacked(price, name, source)) return false;
+  if (isOwnSite(name, source.url, products)) return true;
+  const others = allowed.filter((r) => hostOf(r.url) !== hostOf(source.url) && showsPrice(r.content) && mentions(name, { ...r, content: "" }));
+  return others.length === 0 || others.some((r) => priceBacked(price, name, r));
 }
 
 const CURRENCIES = [
@@ -216,7 +250,7 @@ function checkCompetitor(c: any, sources: SearchResult[], products: Product[], m
   const ownPages = [src, ...sources].filter((r) => mentions(name, r) && isOwnSite(name, r.url, products));
   const price = cleanText(c?.pricing, 120) ?? "";
   // The product's own pages come first as proof of its price.
-  const priceSrc = [...ownPages, byId(c?.pricing_source_id), src, ...sources.filter((r) => r.id.startsWith("P"))].find((r) => r && priceBacked(price, name, r));
+  const priceSrc = [...ownPages, byId(c?.pricing_source_id), src, ...sources.filter((r) => r.id.startsWith("P"))].find((r) => r && priceHolds(price, name, r, sources, products));
   return {
     name,
     url: (ownPages[0] ?? src).url,
@@ -438,13 +472,13 @@ export function statedDomain(name: string, found: Pick<SearchResult, "title" | "
 }
 
 /** Adds prices read from `sources` to competitors that have none. A price its source doesn't back is ignored. */
-export function addPrices(competitors: Competitor[], read: unknown, sources: SearchResult[]): Competitor[] {
+export function addPrices(competitors: Competitor[], read: unknown, sources: SearchResult[], products: Product[] = []): Competitor[] {
   const rows = (Array.isArray(read) ? read : []) as any[];
   return competitors.map((c) => {
     if (c.pricing_url) return c;
     const row = rows.find((p) => squash(String(p?.name ?? "")) === squash(c.name));
     const price = cleanText(row?.pricing, 120);
     const source = sources.find((r) => r.id === String(row?.source_id ?? "").trim());
-    return price && source && priceBacked(price, c.name, source) ? { ...c, pricing: price, pricing_url: source.url } : c;
+    return price && source && priceHolds(price, c.name, source, sources, products) ? { ...c, pricing: price, pricing_url: source.url } : c;
   });
 }
