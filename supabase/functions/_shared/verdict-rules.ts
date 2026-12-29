@@ -148,7 +148,39 @@ const numbers = (text: string) =>
 const amounts = (text: string) =>
   [...text.matchAll(/[$£€₹¥]\s{0,3}(\d[\d,]*(?:\.\d+)?)|(\d[\d,]*(?:\.\d+)?)\s?[€£₹]/g)].flatMap((m) => numbers(m[1] ?? m[2]));
 
-/** A price counts only when the source is about this product and shows every figure in it, as money where the price does. */
+const PER = /(?:\/|\b(?:per|an?|each|every)\s)\s*(mo|month|yr|year|annum|wk|week)\b|^\s*(monthly|yearly|annually|weekly)\b/i;
+
+/**
+ * The period stated for each amount: "$199 per month, billed annually" is a month, not a year.
+ * Billing words alone ("$199 billed annually") don't say which, so they give nothing.
+ */
+function amountPeriods(text: string) {
+  const found = [...text.matchAll(/[$£€₹¥]\s{0,3}(\d[\d,]*(?:\.\d+)?)|(\d[\d,]*(?:\.\d+)?)\s?[€£₹]/g)];
+  const out: { amount: string; period: string }[] = [];
+  let next: { period: string; start: number } | null = null;
+  for (const m of found.reverse()) {
+    const end = m.index + m[0].length;
+    const after: string = text.slice(end, Math.min(next?.start ?? text.length, end + 50)).split(/[.;|\n]\s/)[0];
+    const word: RegExpMatchArray | null = after.match(PER);
+    let period: string = (word?.[1] ?? word?.[2] ?? "")[0]?.toLowerCase().replace("a", "y") ?? "";
+    // "$29 - $46/month": the first amount shares the second one's period.
+    if (!period && next && /^\s*(?:-|–|—|to)\s*$/.test(text.slice(end, next.start))) period = next.period;
+    out.push({ amount: numbers(m[1] ?? m[2])[0], period });
+    next = { period, start: m.index };
+  }
+  return out;
+}
+
+/** False when the source states a period for an amount and the price gives a different one. */
+function periodsAgree(price: string, content: string) {
+  const shown = amountPeriods(content).filter((a) => a.period);
+  return amountPeriods(price).every(({ amount, period }) => {
+    const same = shown.filter((a) => a.amount === amount);
+    return !period || same.length === 0 || same.some((a) => a.period === period);
+  });
+}
+
+/** A price counts only when the source is about this product and shows every figure in it, as money where the price does and for the same period. */
 export function priceBacked(price: string, name: string, source: SearchResult) {
   if (!mentions(name, source)) return false;
   const figures = numbers(price);
@@ -156,7 +188,8 @@ export function priceBacked(price: string, name: string, source: SearchResult) {
   const shown = new Set(numbers(source.content));
   const symbols: string[] = price.match(/[$£€₹¥]/g) ?? [];
   const money = new Set(amounts(source.content));
-  return figures.every((n) => shown.has(n)) && amounts(price).every((n) => money.has(n)) && symbols.every((s) => source.content.includes(s));
+  return figures.every((n) => shown.has(n)) && amounts(price).every((n) => money.has(n)) && symbols.every((s) => source.content.includes(s)) &&
+    periodsAgree(price, source.content);
 }
 
 /** True when the newest year in a page's title or address is at least two years back: its prices are likely out of date. */
