@@ -390,3 +390,19 @@ Deno.test("without the product's own price, another site's price needs a second 
   assertEquals(priceHolds("$14/month", "FlowSavvy", right, [wrong, right, same]), true);
   assertEquals(priceHolds("$14/month", "FlowSavvy", right, [right, list]), true); // a list with other prices doesn't count as a second opinion
 });
+
+// Brand24, 29 Dec 2026: "$199 per month, billed annually" was shown as "$199/year".
+Deno.test("a price must keep the period its source gives", () => {
+  const page = (content: string) => ({ id: "P1", title: "Brand24 pricing", url: "https://brand24.com/prices/", content });
+  const brand24 = page("Individual $ 249 per month $ 199 per month, billed annually 3 keywords. Business $ 699 per month $ 599 per month, billed annually. Compare: Individual $249 $199");
+  const backed = (price: string, source = brand24) => priceBacked(price, "Brand24", source);
+  assert(!backed("$199/year - $599/year (annual billing)"));
+  assert(!backed("$199 - $599/year"), "a range shares its period");
+  assert(!backed("$199 annually"));
+  assert(backed("$199/month - $599/month (annual billing)"));
+  assert(backed("$199 - $599/mo billed yearly") && backed("$199"));
+  assert(backed("$20/user/month", page("Pro $20 per user, per month")) && !backed("$20/user/year", page("Pro $20/user/month")));
+  assert(backed("€90/year", page("Pro 90 € / year")) && !backed("€90/month", page("Pro 90 € / year")));
+  assert(backed("$99/month", page("Team $99/year. Pro $99/month")), "one matching plan is enough");
+  assert(backed("$199/year", page("Pro $199 billed annually")), "billing words alone don't rule a period out");
+});
