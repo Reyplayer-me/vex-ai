@@ -2,7 +2,7 @@
 
 One place for everything we've done on Vex: what was built, how we market it, what the numbers say, and what we decided and why. **Add to it whenever something ships or changes** (see [How to keep this up to date](#how-to-keep-this-up-to-date)).
 
-Last updated: 2026-12-28
+Last updated: 2026-12-31
 
 ---
 
@@ -13,14 +13,14 @@ Last updated: 2026-12-28
 - **Pricing:** free during beta. A $9 full report is planned. **Current focus is usage, not payment.**
 - **Stack:** Vite + React + Tailwind/shadcn front end on Lovable; Supabase (Postgres, auth, edge functions) for the backend; OpenRouter for model calls since 20 Dec, with the Lovable AI gateway as the fallback. Live at **https://vexai.win** (Cloudflare Pages, auto-deploys every push to `main`). Lovable also syncs from `main`; its copy (`vex-ai.lovable.app`) and the backend functions update from Lovable, where **Publish** still applies.
 
-### Funnel, last 7 days (from /admin on 2026-12-26)
+### Funnel, last 7 days (from /admin on 2026-12-30)
 
 | Step | Visitors |
 |---|---|
-| Visitors | 186 |
-| Ran an idea | 14 (63 runs) |
-| Saw a verdict | not checked (17 on 25 Dec) |
-| Opened a full report | not checked (4 on 25 Dec) |
+| Visitors | 124 |
+| Ran an idea | 12 |
+| Saw a verdict | not checked |
+| Opened a full report | not checked |
 
 Our own runs are included, so real use is lower. Since 21 Dec, runs of the homepage examples are counted separately (`example_submitted`).
 
@@ -76,6 +76,10 @@ Idea submissions include our own outreach runs, so real organic usage is lower t
 | 23 Dec | Google sign-in shows the real reason when the return page fails. |
 | 26 Dec | **Rivals named in the risks are now listed as competitors** (`listRiskRivals`): a news-feed verdict named Ground News in its risks but not in its competitor list. The risks were free text, while the list keeps 3 products, drops any without a search result, and could come from a different vote. Rivals named in the risks now get a place first; one our searches missed is looked up by name (up to 3 extra Tavily searches, only when needed) and listed only if a result names it. Redeployed 26 Dec. Live check on 3 news ideas: every rival named in the risks was listed with a link; none of them needed the by-name lookup. |
 | 26 Dec | **Competitors link to their own site** (`weaklyLinked`, `ownSitePage`): in that live check Ground News was listed, but linked to a Facebook page about news apps, because its own site wasn't in the results. Vex now searches for the site of any competitor linked only to a page about it (one Tavily search each, at most 3 a run). The link must be a page the search returned, on a domain that matches the name (or the shortlisted domain), and about the idea's subject, since another company can share a name. Otherwise the old link stays. Redeployed 26 Dec. Live check, one run of the bias-flagging news idea: Ground News now links to ground.news, found by the new search. BiasScanner kept its research-paper link because no matching site was found, and AllSides still links to a post on its own blog, which counts as its own site. |
+| 27 Dec | Share cards end on whole words, and the difficulty label for live products says how hard they are to run and grow. |
+| 28 Dec | **Wider search for close rivals and safer prices** (`quick-verdict`): also searches for alternatives to the closest known rival and shortlists up to six products instead of four; looks again for missing prices and official sites; refuses prices from weak or old sources. |
+| 28 Dec | **Homepage leads with live products:** the form asks for the stage first and adapts its wording. Experiment #6 (a sample verdict above the form on alternating days) is built in, with its results on /admin. |
+| 29 Dec | **Price period fix merged:** a competitor's "per month, billed annually" price had been shown as a yearly price. Not live until the `quick-verdict` function is redeployed (redeploy not confirmed as of 30 Dec). |
 
 Resolved 8 Dec: Google sign-in no longer goes through Lovable's broker (it answered 403).
 
@@ -96,13 +100,13 @@ Marketing runs from a separate local workspace (not in this repo) with a playboo
 
 ### Launches and listings
 
-| Site | Status on 2026-12-25 |
+| Site | Status on 2026-12-30 |
 |---|---|
 | Indie Hackers product page | Live since 7 Dec |
 | AlternativeTo | Live since 9 Dec |
 | SaaSHub | Live since 9 Dec, 0 reviews |
 | Peerlist | Launched 14 Dec, 4 upvotes |
-| Product Hunt | Launched 16 Dec: 1 point, 2 followers, no outside comments |
+| Product Hunt | Launched 16 Dec: 2 followers, no reviews, no outside comments |
 | FutureTools | Submitted 7 Dec, last known as waiting for review |
 | Uneed (free line) | Planned for 1 Jan 2027 |
 | Fazier | Planned for 12 Jan 2027 |
@@ -122,16 +126,20 @@ Short vertical 3D animations made in Blender and Remotion, starring our own bloc
 
 Each series gets 6 episodes. Idea Court and Night Shift are compared on 19 Jan 2027; Launch Day ends on 3 Feb. The owner approves every script and every finished video.
 
-| Episode | Status on 2026-12-26 |
+| Episode | Status on 2026-12-31 |
 |---|---|
 | Idea Court 1 | Posted 23 Dec on Instagram and Threads (41 s) |
 | Idea Court 2 | Posted 24 Dec on both (34 s) |
 | Night Shift 1 | Posted 26 Dec on both (65 s) |
-| Idea Court 3 | Voices made, rough cut rendering. Planned for 28 Dec |
-| Idea Court 4 | Script approved; rough cut (47 s) made, waiting for the owner's review |
-| Idea Court 5 and 6 | Scripts approved |
-| Launch Day 1 | Finished and approved (70 s). Goes out on 30 Dec |
-| Launch Day 2 and 3 | Scripts approved |
+| Idea Court 3 | Posted 27 Dec on both (40 s) |
+| Night Shift 2 | Posted 29 Dec on both (71 s) |
+| Launch Day 1 | Posted 30 Dec on both (71 s) |
+| Idea Court 4 | Finished and approved (47 s). Planned for 31 Dec |
+| Idea Court 5 and 6 | Finished and approved. Planned for 4 and 7 Jan |
+| Launch Day 2 | Finished and approved (66 s). Planned for 6 Jan |
+| Launch Day 3 | Script approved |
+| Night Shift 3 | Rough cut approved (78 s). Planned for 1 Jan if the final is approved |
+| Night Shift 4 | Script drafted, waiting for the owner's review |
 
 ### Content: from ads to audience (changed 2026-12-05)
 
@@ -186,6 +194,14 @@ Memes and reactions carry no call to action. Formats are judged on follows, shar
 - **Biggest drop-off:** visit → idea. On 17–18 Dec, 593 visitors led to 54 people running one (9%), up from 4% the week before.
 - **Founder feedback that changed the product:** the stage question (16 Dec) and listing rivals named in the risks (26 Dec).
 
+### Update, 27–30 December
+
+- **Usage is still small:** 3 visitors ran an idea in the 24 hours to the 29 Dec reading and 5 in the 24 hours to the 30 Dec one (out of 16 and 19 visitors; our own runs included).
+- **Indie Hackers replies:** 20 of the 43 founders first contacted there in the week of 21–27 Dec replied (47%).
+- **Most detailed criticism so far (30 Dec):** a founder who ran their live product said one listed rival had no connection to it, some advisors understood the business better than others, the verdict raised points the text had already answered, and 1,500 characters is too short.
+- **Best reel in the week of 21–27 Dec:** Night Shift 1, with 302 views on Instagram.
+- **Experiment #6, day 1:** 1 of 3 homepage visitors ran an idea with the sample verdict shown. Far too few to read.
+
 ---
 
 ## 5. Key decisions and why
@@ -211,6 +227,7 @@ Memes and reactions carry no call to action. Formats are judged on follows, shar
 | 2026-12-23 | Run all three series for 6 episodes each, then compare on 19 Jan | Enough episodes to compare before putting in more time. |
 | 2026-12-28 | **Focus Vex on founders whose product is already live** ("what to fix next", not "should you build it"); ideas are still welcome | The 21 Dec checkpoint came out as "neither": little sign of repeat use and no program interest. Both founders confirmed to have run their own in the week of 21 Dec had a live product. |
 | 2026-12-28 | Homepage test (experiment #6): a finished sample verdict above the form on alternating UTC days, 30 Dec to 12 Jan | About 8% of homepage visitors run anything (11 of 141 in a week, our own runs included). |
+| 2026-12-29 | Make one short cinematic edit from real footage every two weeks, starting 5 Jan | The first one went out on 28 Dec; a fixed schedule keeps it occasional. |
 
 ---
 
@@ -254,11 +271,11 @@ Some users + no repeat use + programs interested → build stage 2 next. Repeat 
 
 ---
 
-## 7. Next steps (updated 2026-12-26)
+## 7. Next steps (updated 2026-12-30)
 
-1. **Decide what the 21 Dec checkpoint means.** Users: very likely yes. Repeat use: weak. Program interest: none yet. By the table in section 6a that points to rethinking who Vex is for. No decision is recorded yet.
-2. **Lift visit → idea**, the biggest drop-off.
-3. **Animated series:** finish Idea Court 3 and 4, start Launch Day on 30 Dec, compare results on 19 Jan.
+1. **Lift visit → idea**, the biggest drop-off. Experiment #6 runs until 12 Jan; the homepage doesn't change until then.
+2. **Verdict quality:** redeploy `quick-verdict` with the price period fix, then look at unrelated rivals and points the founder already answered.
+3. **Animated series:** post the finished episodes, finish Night Shift 3, make Launch Day 3, compare Idea Court and Night Shift on 19 Jan.
 4. **Programs:** start emailing again when terms begin in January, offering Vex as a ready-made class exercise instead of a tool.
 5. **Launches:** Uneed 1 Jan, Fazier 12 Jan, TinyLaunch 18 Jan.
 6. Still open: no source attribution for homepage runs.
