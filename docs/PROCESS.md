@@ -2,7 +2,7 @@
 
 One place for everything we've done on Vex: what was built, how we market it, what the numbers say, and what we decided and why. **Add to it whenever something ships or changes** (see [How to keep this up to date](#how-to-keep-this-up-to-date)).
 
-Last updated: 2026-12-31
+Last updated: 2027-01-01
 
 ---
 
@@ -126,7 +126,7 @@ Short vertical 3D animations made in Blender and Remotion, starring our own bloc
 
 Each series gets 6 episodes. Idea Court and Night Shift are compared on 19 Jan 2027; Launch Day ends on 3 Feb. The owner approves every script and every finished video.
 
-| Episode | Status on 2026-12-31 |
+| Episode | Status on 2027-01-01 |
 |---|---|
 | Idea Court 1 | Posted 23 Dec on Instagram and Threads (41 s) |
 | Idea Court 2 | Posted 24 Dec on both (34 s) |
@@ -134,12 +134,12 @@ Each series gets 6 episodes. Idea Court and Night Shift are compared on 19 Jan 2
 | Idea Court 3 | Posted 27 Dec on both (40 s) |
 | Night Shift 2 | Posted 29 Dec on both (71 s) |
 | Launch Day 1 | Posted 30 Dec on both (71 s) |
-| Idea Court 4 | Finished and approved (47 s). Planned for 31 Dec but not posted: the computer went to sleep during the posting run. New date not set |
+| Idea Court 4 | Posted 31 Dec on both (47 s), a few hours late because the computer went to sleep during the posting run |
 | Idea Court 5 and 6 | Finished and approved. Planned for 4 and 7 Jan |
 | Launch Day 2 | Finished and approved (66 s). Planned for 6 Jan |
 | Launch Day 3 | Script approved |
 | Night Shift 3 | Finished and approved (78 s). Planned for 1 Jan |
-| Night Shift 4 | Script approved 31 Dec; the look is waiting for the owner's review. Planned for 5 Jan |
+| Night Shift 4 | Script and look approved 31 Dec; rough cut in progress (80 s). Planned for 5 Jan if the final is approved |
 
 ### Content: from ads to audience (changed 2026-12-05)
 
@@ -272,11 +272,11 @@ Some users + no repeat use + programs interested → build stage 2 next. Repeat 
 
 ---
 
-## 7. Next steps (updated 2026-12-31)
+## 7. Next steps (updated 2027-01-01)
 
 1. **Lift visit → idea**, the biggest drop-off. Experiment #6 runs until 12 Jan; the homepage doesn't change until then.
 2. **Verdict quality:** redeploy `quick-verdict` with the price period fix, then look at unrelated rivals and points the founder already answered.
-3. **Animated series:** post the finished episodes (Idea Court 4 needs a new date), make Night Shift 4 and Launch Day 3, compare Idea Court and Night Shift on 19 Jan.
+3. **Animated series:** post the finished episodes, finish Night Shift 4, make Launch Day 3, compare Idea Court and Night Shift on 19 Jan.
 4. **Programs:** start emailing again when terms begin in January, offering Vex as a ready-made class exercise instead of a tool.
 5. **Launches:** Uneed 1 Jan, Fazier 12 Jan, TinyLaunch 18 Jan.
 6. Still open: no source attribution for homepage runs.
