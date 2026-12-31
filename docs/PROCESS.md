@@ -100,7 +100,7 @@ Marketing runs from a separate local workspace (not in this repo) with a playboo
 
 ### Launches and listings
 
-| Site | Status on 2026-12-31 |
+| Site | Status on 2027-01-01 |
 |---|---|
 | Indie Hackers product page | Live since 7 Dec |
 | AlternativeTo | Live since 9 Dec |
@@ -108,7 +108,7 @@ Marketing runs from a separate local workspace (not in this repo) with a playboo
 | Peerlist | Launched 14 Dec, 4 upvotes on 30 Dec, no outside comments |
 | Product Hunt | Launched 16 Dec: 2 followers, no reviews, no outside comments |
 | FutureTools | Submitted 7 Dec, last known as waiting for review |
-| Uneed (free line) | Planned for 1 Jan 2027 |
+| Uneed (free line) | Joined 1 Jan 2027. Launches 30 Oct 2027, the first free date; needs an upvote score of 10 that day to stay published |
 | Fazier | Planned for 12 Jan 2027 |
 | TinyLaunch | Planned for 18 Jan 2027 |
 
@@ -278,7 +278,7 @@ Some users + no repeat use + programs interested → build stage 2 next. Repeat 
 2. **Verdict quality:** redeploy `quick-verdict` with the price period fix, then look at unrelated rivals and points the founder already answered.
 3. **Animated series:** post the finished episodes, finish Night Shift 4, make Launch Day 3, compare Idea Court and Night Shift on 19 Jan.
 4. **Programs:** start emailing again when terms begin in January, offering Vex as a ready-made class exercise instead of a tool.
-5. **Launches:** Uneed 1 Jan, Fazier 12 Jan, TinyLaunch 18 Jan.
+5. **Launches:** Fazier 12 Jan, TinyLaunch 18 Jan, Uneed 30 Oct.
 6. Still open: no source attribution for homepage runs.
 
 The 7 Dec plan (launch week, Product Hunt, invites instead of delivered reports, program emails) was carried out; results are in section 4.
