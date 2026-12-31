@@ -6,14 +6,14 @@ import {
   aiToolCall, asData, cleanText, clientIp, corsHeaders, DATA_RULE, fail,
   friendly, getUser, hasAccess, isAdmin, MONEY_RULE, randomToken, salt, type SearchResult, serviceClient, sha256, VexError, webExtract, webSearch,
 } from "../_shared/vex.ts";
-import { addPrices, buildResult, cleanProducts, type Competitor, combineVotes, isOwnSite, listRiskRivals, MAX_SHORTLIST, mentions, ownSitePage, precheck, priceSources, type Product, showsPrice, statedDomain, weaklyLinked } from "../_shared/verdict-rules.ts";
+import { addPrices, buildResult, cleanProducts, type Competitor, combineVotes, findOwnProduct, isOwnProduct, isOwnSite, isPartnerPage, listRiskRivals, MAX_SHORTLIST, mentions, ownFigures, ownSitePage, precheck, priceSources, type Product, rejectedRivals, showsPrice, statedDomain, weaklyLinked } from "../_shared/verdict-rules.ts";
 import { RUN_LIMITS, runLimitPlan } from "../_shared/run-limits.ts";
 
 const MAX_IDEA = 1500;
 const MAX_AUDIENCE = 200;
 const CACHE_HOURS = 24;
 const BOARD_VOTES = 3; // the board scores each idea this many times; see combineVotes
-const PROMPT_VERSION = "v17"; // bump when scoring changes, so cached verdicts aren't reused
+const PROMPT_VERSION = "v18"; // bump when scoring changes, so cached verdicts aren't reused
 
 
 const SCREEN_SCHEMA = {
@@ -117,8 +117,9 @@ const VERDICT_SCHEMA = {
           pricing: { type: "string", description: "price copied exactly as the source shows it (same figures, currency and period, e.g. '$10/month billed yearly'), or 'Pricing not found'" },
           pricing_source_id: { type: "string", description: "id of the result the price comes from, or empty" },
           difference: { type: "string" },
+          fit: { type: "string", enum: ["same_job", "part_of_job", "other_job", "other_market"], description: "same_job: does this job for these buyers. part_of_job: a tool these buyers use that covers part of it. other_job: related topic or audience, but a buyer wouldn't choose between the two. other_market: mainly serves a country or language these buyers aren't in" },
         },
-        required: ["name", "source_id", "pricing", "difference"],
+        required: ["name", "source_id", "pricing", "difference", "fit"],
       },
     },
     regulatory_flags: { type: "array", items: { type: "string" }, maxItems: 4 },
@@ -147,11 +148,14 @@ ${MONEY_RULE}
 EVIDENCE RULES:
 - Competitors may ONLY come from <search_results>. Use the result id (e.g. C2) as source_id. Only name a product if that result clearly is that product or describes it. Never invent a company, URL or price.
 - List the closest alternatives, up to 3: direct rivals doing the same job for the same buyer, plus the mainstream tools these buyers already use that have part of this job built in. If a result shows such a built-in feature, give one of the 3 places to that tool and say in "difference" what it already covers.
-- "Likely closest products" is a researcher's shortlist. List each one that a result really describes and that competes with this idea, unless a closer rival takes its place; aim for 3 competitors when the results support 3.
+- "Likely closest products" is a researcher's shortlist. List each one that a result really describes and that competes with this idea, unless a closer rival takes its place. List 3 only when 3 really compete: one or two real rivals are better than a weak third.
+- A competitor is something the buyer could choose instead of this idea. Leave out products you would describe as not a direct rival, agencies and consultancies when the idea is a product, and products that mainly serve another country or language than the founder's buyers. When the founder names no market, assume buyers in English-speaking countries.
 - The founder sees top_risks next to the competitors list, so they must agree. Name at most 3 rivals across top_risks, and give each one that a result names a place in competitors. List every rival you name in rivals_in_risks.
 - P results are pricing pages and pricing searches. Look there for each competitor's price before writing "Pricing not found".
 - Keep the period the source gives: "$199 per month, billed annually" is "$199/month billed yearly", never "$199/year".
 - For prices, use the product's own pricing page when a result shows one, never a directory or review instead. Never use a price from an old article.
+- Use what a customer pays for the product itself, never what a company charges partners, advertisers, sponsors or resellers.
+- Result ids (C2, P1, R1) go only in source_id and pricing_source_id. Never write one in any other field; the founder can't see them. "pricing" holds the price alone, with no notes about what you did or didn't find.
 - Pricing must be stated in a search result; give its id as pricing_source_id. Otherwise write "Pricing not found".
 - If there are no usable results, return an empty competitors list.
 - Regulatory flags should reflect the regulatory search results or widely known law for the domain. Return an empty list if nothing applies.
@@ -191,7 +195,8 @@ const STAGE_RULES: Record<FounderStage, string> = {
   live: `FOUNDER STAGE: ALREADY LIVE. This product is already built and live. Everything in the description exists; never treat building it as a risk, and never tell the founder to cut scope before coding, build an MVP or validate before building.
 - execution_difficulty: score how hard it is to operate, sell and grow this product from here, not to build it. The number of platforms or features already built is not a difficulty.
 - problem_clarity, market_demand and differentiation are judged as normal, from the evidence.
-- one_liner, top_risks, killer_question and what_would_change_my_mind are about positioning, getting and keeping users, pricing and growth with what already exists. Too broad a feature set is a positioning risk (unclear message, who it is for), not a build risk.`,
+- one_liner, top_risks, killer_question and what_would_change_my_mind are about positioning, getting and keeping users, pricing and growth with what already exists. Too broad a feature set is a positioning risk (unclear message, who it is for), not a build risk.
+- The search may return the founder's own product. A result with the same details as the description (same figures, prices and features) is theirs: never list it as a competitor or name it as a rival.`,
 };
 
 function normalise(text: string) {
@@ -209,13 +214,15 @@ type WebResult = Omit<SearchResult, "id">;
  * pages. Falls back to a search for up to two whose page shows no price. The AI's own
  * product knowledge only decides where to look; buildResult still needs a source.
  * Never throws: a verdict without prices is better than no verdict.
+ * With `figures` (a live product's own numbers) it also reads the products' home pages, so
+ * the caller can tell whether one of them is the founder's.
  */
-async function findPrices(ideaBlock: string, found: WebResult[], known: string): Promise<{ products: Product[]; pages: WebResult[] }> {
+async function findPrices(ideaBlock: string, found: WebResult[], known: string, figures: string): Promise<{ products: Product[]; pages: WebResult[]; homes: WebResult[] }> {
   try {
     const list = found.map((r) => `${asData(r.title)}\nURL: ${r.url}\n${asData(r.content)}`).join("\n\n");
     const picked = await aiToolCall<any>({
       model: "google/gemini-2.5-flash-lite",
-      system: `You shortlist the products a founder's idea really competes with.\n${DATA_RULE}\nPick up to ${MAX_SHORTLIST} real software products or services, closest first: those whose main job is the same as this idea's, then at least one well-known mainstream tool these buyers already use that has part of this job built in, if one exists. Serving the same audience is not enough; the product must do the job. Use the search results and the possible products. Skip blogs, review sites, directories and agencies, but when a guide or comparison sits on a product's own site, consider that product too. Give the product's own website, never the page that mentions it.`,
+      system: `You shortlist the products a founder's idea really competes with.\n${DATA_RULE}\nPick up to ${MAX_SHORTLIST} real software products or services, closest first: those whose main job is the same as this idea's, then at least one well-known mainstream tool these buyers already use that has part of this job built in, if one exists. Serving the same audience is not enough; the product must do the job. Use the search results and the possible products. Skip products that mainly serve another country or language than these buyers; when the idea names no market, assume English-speaking countries. Skip blogs, review sites, directories and agencies, but when a guide or comparison sits on a product's own site, consider that product too. Give the product's own website, never the page that mentions it.`,
       user: `${ideaBlock}\n<search_results>\n${list}\n\nPossible products: ${asData(known) || "none"}\n</search_results>`,
       toolName: "shortlist_products",
       schema: SHORTLIST_SCHEMA,
@@ -224,10 +231,11 @@ async function findPrices(ideaBlock: string, found: WebResult[], known: string):
       temperature: 0,
     });
     const products = cleanProducts(picked?.products);
-    const pages = await webExtract(
-      products.filter((p) => p.host).map((p) => `https://${p.host}/pricing`),
-      "plans and prices per month, free plan, main features",
-    );
+    const sites = products.filter((p) => p.host);
+    const [pages, homes] = await Promise.all([
+      webExtract(sites.map((p) => `https://${p.host}/pricing`), "plans and prices per month, free plan, main features"),
+      figures ? webExtract(sites.map((p) => `https://${p.host}`), figures) : [],
+    ]);
     const priced: WebResult[] = [];
     const missing: string[] = [];
     for (const p of products) {
@@ -236,11 +244,15 @@ async function findPrices(ideaBlock: string, found: WebResult[], known: string):
       if (!page || !showsPrice(page.content)) missing.push(p.name);
     }
     const searches = await Promise.all(missing.slice(0, 2).map((name) => webSearch(`${name} pricing plans cost per month`, 3)));
-    searches.forEach((results, i) => priced.push(...(results ?? []).filter((r) => mentions(missing[i], r))));
-    return { products, pages: priced.filter((r, i, all) => all.findIndex((x) => x.url === r.url) === i) };
+    searches.forEach((results, i) => priced.push(...(results ?? []).filter((r) => mentions(missing[i], r) && !isPartnerPage(r))));
+    return {
+      products,
+      pages: priced.filter((r, i, all) => all.findIndex((x) => x.url === r.url) === i),
+      homes: homes.map((r) => ({ ...r, title: "" })),
+    };
   } catch (err) {
     console.error("quick-verdict: price lookup failed", err instanceof VexError ? err.detail : err instanceof Error ? err.name : err);
-    return { products: [], pages: [] };
+    return { products: [], pages: [], homes: [] };
   }
 }
 
@@ -277,7 +289,7 @@ async function findMissingPrices(competitors: Competitor[], known: SearchResult[
     if (evidence.length === 0) return { competitors, used: [] };
     const read = await aiToolCall<any>({
       model: "google/gemini-2.5-flash-lite",
-      system: `You read product prices from web pages.\n${DATA_RULE}\nFor each product, copy its current price from one source, using the same figures, currency and period. "$199 per month, billed annually" is $199/month billed yearly, never $199/year. Use the product's own site if it shows the price. Otherwise give the figures that at least two sources agree on, leaving out any that only one shows, and prefer recent sources. Never use another product's price, convert, calculate or guess.`,
+      system: `You read product prices from web pages.\n${DATA_RULE}\nFor each product, copy its current price from one source, using the same figures, currency and period. "$199 per month, billed annually" is $199/month billed yearly, never $199/year. Use the product's own site if it shows the price. Otherwise give the figures that at least two sources agree on, leaving out any that only one shows, and prefer recent sources. Give the price alone, with no notes or source ids. Never use a price for partners, advertisers or resellers. Never use another product's price, convert, calculate or guess.`,
       user: `Products: ${asData(missing.map((c) => c.name).join(", "))}\n<search_results>\n${evidence.map((r) => `[${r.id}] ${asData(r.title)}\nURL: ${r.url}\n${asData(r.content)}`).join("\n\n")}\n</search_results>`,
       toolName: "read_prices",
       schema: PRICE_SCHEMA,
@@ -393,12 +405,22 @@ serve(async (req) => {
             webSearch(cleanText(screen?.regulatory_query, 200) ?? `${screen?.short_name ?? ""} regulations`, 3),
           ]);
           const searchOk = direct !== null || wanted !== null || tools !== null || alternatives !== null;
-          const comp = [...(direct ?? []), ...(wanted ?? []), ...(tools ?? []), ...(alternatives ?? [])].filter((r, i, all) => all.findIndex((x) => x.url === r.url) === i);
-          const shortlist = searchOk ? await findPrices(ideaBlock, comp, known.join(", ")) : { products: [], pages: [] };
+          const found = [...(direct ?? []), ...(wanted ?? []), ...(tools ?? []), ...(alternatives ?? [])].filter((r, i, all) => all.findIndex((x) => x.url === r.url) === i);
+          const figures = stage === "live" ? ownFigures(`${idea} ${audience}`) : null;
+          const looked = searchOk
+            ? await findPrices(ideaBlock, found, known.join(", "), figures ? [...figures.counts, ...figures.prices.map((p) => `$${p}`)].join(" ") : "")
+            : { products: [], pages: [], homes: [] };
+          // A live product can turn up in its own search. Take it out before the board sees it.
+          const own = findOwnProduct(figures ? `${idea} ${audience}` : "", [...found, ...looked.pages, ...looked.homes]);
+          const comp = found.filter((r) => !isOwnProduct(r, own));
+          const shortlist = {
+            products: looked.products.filter((p) => !isOwnProduct(p, own)),
+            pages: looked.pages.filter((r) => !isOwnProduct(r, own)),
+          };
           const sources: SearchResult[] = [
             ...comp.map((r, i) => ({ ...r, id: `C${i + 1}` })),
             ...shortlist.pages.map((r, i) => ({ ...r, id: `P${i + 1}` })),
-            ...(reg ?? []).map((r, i) => ({ ...r, id: `R${i + 1}` })),
+            ...(reg ?? []).filter((r) => !isOwnProduct(r, own)).map((r, i) => ({ ...r, id: `R${i + 1}` })),
           ];
           sse(controller, "stage", { stage: "board", sources: sources.length, searchOk });
 
@@ -407,7 +429,7 @@ serve(async (req) => {
             : "NO SEARCH RESULTS AVAILABLE. Return an empty competitors list.";
           const vote = () => aiToolCall<any>({
             system: STAGE_RULES[stage] ? `${VERDICT_SYSTEM}\n\n${STAGE_RULES[stage]}` : VERDICT_SYSTEM,
-            user: `${ideaBlock}\n<search_results>\n${evidence}\n\nLikely closest products: ${asData(shortlist.products.map((p) => p.name).join(", ")) || "none"}\n</search_results>\n\nGive the board's verdict. In competitors, start with the likely closest products that a result names (up to 3), skipping only those that don't do any part of this job.`,
+            user: `${ideaBlock}\n<search_results>\n${evidence}\n\nLikely closest products: ${asData(shortlist.products.map((p) => p.name).join(", ")) || "none"}\n</search_results>\n\nGive the board's verdict. In competitors, start with the likely closest products that a result names (up to 3), skipping any that don't do part of this job or that these buyers wouldn't choose between.`,
             toolName: "board_verdict",
             schema: VERDICT_SCHEMA,
             maxTokens: 3000,
@@ -416,9 +438,11 @@ serve(async (req) => {
           });
 
           // One failed or malformed vote is fine; all of them failing is not.
-          const votes = await Promise.allSettled(Array.from({ length: BOARD_VOTES }, async () => {
-            const raw = await vote();
-            return { raw, result: buildResult(raw, sources, searchOk, `${idea} ${audience}`, shortlist.products) };
+          const replies = await Promise.allSettled(Array.from({ length: BOARD_VOTES }, vote));
+          const excluded = [...own.names, ...rejectedRivals(replies.flatMap((r) => (r.status === "fulfilled" ? [r.value] : [])))];
+          const votes = await Promise.allSettled(replies.map(async (reply) => {
+            if (reply.status === "rejected") throw reply.reason;
+            return { raw: reply.value, result: buildResult(reply.value, sources, searchOk, `${idea} ${audience}`, shortlist.products, excluded) };
           }));
           const results = votes.flatMap((v) => (v.status === "fulfilled" ? [v.value] : []));
           if (results.length === 0) throw (votes[0] as PromiseRejectedResult).reason;
@@ -428,15 +452,15 @@ serve(async (req) => {
           // Rivals the risks may name, most detailed first. Only those a result backs get listed.
           const rows = (key: string) => results.flatMap((r) => (Array.isArray(r.raw?.[key]) ? r.raw[key] : []));
           const candidates = [...rows("competitors"), ...rows("rivals_in_risks"), ...shortlist.products, ...known.map((name) => ({ name }))];
-          const agree = (from: SearchResult[]) => listRiskRivals(verdict, candidates, from, `${idea} ${audience}`, shortlist.products);
+          const agree = (from: SearchResult[]) => listRiskRivals(verdict, candidates, from, `${idea} ${audience}`, shortlist.products, excluded);
           let agreed = agree(sources);
           let extra: SearchResult[] = [];
           if (agreed.unsourced.length) {
             // The board knew a rival our searches missed: look it up by name.
             const missed = agreed.unsourced.slice(0, 3);
-            const looked = await Promise.all(missed.map((name) => webSearch(`${name} ${cleanText(screen?.short_name, 100) ?? "app"}`, 4)));
-            extra = looked
-              .flatMap((rs, i) => (rs ?? []).filter((r) => mentions(missed[i], r)))
+            const lookups = await Promise.all(missed.map((name) => webSearch(`${name} ${cleanText(screen?.short_name, 100) ?? "app"}`, 4)));
+            extra = lookups
+              .flatMap((rs, i) => (rs ?? []).filter((r) => mentions(missed[i], r) && !isOwnProduct(r, own)))
               .filter((r, i, all) => all.findIndex((x) => x.url === r.url) === i)
               .map((r, i) => ({ ...r, id: `N${i + 1}` }));
             agreed = agree([...sources, ...extra]);

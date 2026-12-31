@@ -163,8 +163,8 @@ function amountPeriods(text: string) {
     const after: string = text.slice(end, Math.min(next?.start ?? text.length, end + 50)).split(/[.;|\n]\s/)[0];
     const word: RegExpMatchArray | null = after.match(PER);
     let period: string = (word?.[1] ?? word?.[2] ?? "")[0]?.toLowerCase().replace("a", "y") ?? "";
-    // "$29 - $46/month": the first amount shares the second one's period.
-    if (!period && next && /^\s*(?:-|–|—|to)\s*$/.test(text.slice(end, next.start))) period = next.period;
+    // "$29 - $46/month", "$750 $1,090 /year": the first amount shares the second one's period.
+    if (!period && next && /^\s*(?:-|–|—|to|\+)?\s*$/.test(text.slice(end, next.start))) period = next.period;
     out.push({ amount: numbers(m[1] ?? m[2])[0], period });
     next = { period, start: m.index };
   }
@@ -179,6 +179,14 @@ function periodsAgree(price: string, content: string) {
     return !period || same.length === 0 || same.some((a) => a.period === period);
   });
 }
+
+// Pages that sell something other than the product: ad space, sponsorships, reseller deals.
+const PARTNER_PATH = /(?:^|[/_-])(?:partner(?:s|ship|ships)?|advertis(?:e|ing|ers?)|sponsor(?:s|ship|ships)?|affiliates?|resellers?|media-?kit)(?=$|[/_.-])/i;
+const PARTNER_TITLE = /^\s*(?:partnerships?\b|(?:partner|advertise) with\b|become an? (?:\w+ )?(?:partner|sponsor|reseller|affiliate)\b|sponsorships?\b)/i;
+
+/** True for a page about advertising with, sponsoring or reselling a company: its prices aren't what customers pay. */
+export const isPartnerPage = (source: Pick<SearchResult, "url"> & { title?: string }) =>
+  PARTNER_PATH.test(new URL(source.url).pathname) || PARTNER_TITLE.test(source.title ?? "");
 
 /** A price counts only when the source is about this product and shows every figure in it, as money where the price does and for the same period. */
 export function priceBacked(price: string, name: string, source: SearchResult) {
@@ -201,9 +209,10 @@ export function isDated(source: Pick<SearchResult, "url"> & { title?: string }, 
 /**
  * The sources a product's price may come from. When its own pricing page shows prices, only
  * that page: directories are often wrong. Otherwise any page naming it that isn't dated.
+ * Never a partner page, even on the product's own site.
  */
 export function priceSources<R extends Pick<SearchResult, "url" | "content"> & { title?: string }>(name: string, sources: R[], products: Product[] = []): R[] {
-  const about = sources.filter((r) => mentions(name, r));
+  const about = sources.filter((r) => mentions(name, r) && !isPartnerPage(r));
   const own = about.filter((r) =>
     /\/(pricing|prices|plans|subscribe|subscription)\/?$/i.test(new URL(r.url).pathname) && isOwnSite(name, r.url, products) && showsPrice(r.content));
   return own.length ? own : about.filter((r) => !isDated(r));
@@ -256,6 +265,141 @@ export function founderCurrency(idea: string, sources: Pick<SearchResult, "conte
     });
 }
 
+// Ids the prompts give each result (C2, P1...). They mean nothing to the founder.
+const REF = "[CPRNE]\\d{1,2}(?![\\p{L}\\p{N}])";
+const REFS = `(?<![\\p{L}\\p{N}])${REF}(?:\\s*(?:,|and|&|-|–)\\s*${REF})*`;
+const tidySpaces = (text: string) => text.replace(/\s+([,.;:!?])/g, "$1").replace(/\s{2,}/g, " ").replace(/^[\s,;]+|[\s,;]+$/g, "");
+
+/**
+ * Returns a function that takes result ids out of text the founder reads. "(C2, C3)" and "see P1"
+ * go; an id used as a word ("C2 shows...") becomes that result's site. Real codes stay: ones the
+ * founder wrote (a C2 English level) and, as words, ones a page uses (Cloudflare R2).
+ */
+export function refCleaner(sources: (Pick<SearchResult, "id" | "url"> & { title?: string; content?: string })[], idea = "") {
+  const ids = (text: string) => text.match(new RegExp(`(?<![\\p{L}\\p{N}])${REF}`, "gu")) ?? [];
+  const theirs = new Set(ids(idea));
+  const codes = new Set(sources.flatMap((r) => ids(`${r.title ?? ""} ${r.content ?? ""}`)));
+  const internal = (text: string) => ids(text).length > 0 && ids(text).every((id) => !theirs.has(id));
+  const onlyRefs = new RegExp(`^\\s*(?:(?:see|sources?|results?|refs?|per|from|via|in|and|&)[\\s:]*)*${REFS}\\s*$`, "iu");
+  return (text: string) => {
+    if (ids(text).every((id) => theirs.has(id))) return text;
+    const out = text
+      .replace(/\s*[([]([^()[\]]*)[)\]]/g, (all, inner: string) => {
+        const parts = inner.split(/[,;]/);
+        const kept = parts.filter((part) => !(onlyRefs.test(part) && internal(part)));
+        return kept.length === parts.length ? all : kept.length ? ` (${kept.join(",").trim()})` : "";
+      })
+      .replace(new RegExp(`[,;]?\\s*(?<![\\p{L}])(?:see|sources?:)\\s+(?:results?\\s+)?${REFS}`, "giu"), (all) => (internal(all) ? "" : all))
+      .replace(new RegExp(`(?:(?<![\\p{L}])(?:results?|sources?)\\s+)?(?<![\\p{L}\\p{N}])(${REF})`, "gu"), (all, id: string) => {
+        const source = theirs.has(id) || codes.has(id) ? undefined : sources.find((r) => r.id === id);
+        return source ? hostOf(source.url) : all;
+      });
+    return tidySpaces(out);
+  };
+}
+
+const NOT_STATED = /\b(?:not (?:found|listed|shown|stated|given|available|disclosed|specified|provided)|unknown|unclear|unspecified)\b/i;
+
+/** The price alone: the model's notes about its search ("Pricing not found for specific tiers, see P1") are not for the founder. */
+export function cleanPrice(value: unknown) {
+  if (typeof value !== "string") return "";
+  let price = refCleaner([])(value)
+    .replace(new RegExp(`\\s*(?:\\b(?:per|from|in|via|on)\\s+)?(?<![\\p{L}\\p{N}])[CPR]\\d{1,2}(?![\\p{L}\\p{N}])`, "gu"), "")
+    .replace(/\s*[([]([^()[\]]*)[)\]]/g, (all, inner: string) => (NOT_STATED.test(inner) ? "" : all));
+  if (NOT_STATED.test(price)) price = price.split(/(?:[;,|.]|\s[-–—])\s+/).filter((part) => !NOT_STATED.test(part)).join("; ");
+  return cleanText(tidySpaces(price), 120) ?? "";
+}
+
+// Sites that host pages for many products, so a match there never makes the whole site the founder's.
+const SHARED_HOSTS = /(?:^|\.)(?:producthunt|reddit|github|gitlab|gumroad|indiehackers|medium|substack|youtube|facebook|linkedin|instagram|threads|twitter|x|apple|google|kaggle|huggingface|ycombinator|alternativeto|saashub|g2|capterra|betalist|peerlist|uneed|etsy|amazon|shopify|stackshare|rapidapi|dev|wikipedia)\.(?:com|net|org|co|io|to|best|news)$/;
+const COMPARES = /(?<![\p{L}])(?:vs|versus|compared?|comparisons?|alternatives?|best|top|reviews?)(?![\p{L}])/iu;
+
+/** The figures that identify a product in its description: counts such as 23,417 and prices. Null when there aren't both. */
+export function ownFigures(idea: string) {
+  const prices = [...new Set(amounts(idea))];
+  const counts = [...new Set(numbers(idea))].filter((n) => {
+    const v = Number(n);
+    return Number.isInteger(v) && v >= 1000 && !(v >= 1900 && v <= 2100) && !prices.includes(n);
+  });
+  return prices.length && counts.length ? { counts, prices } : null;
+}
+
+export interface OwnProduct {
+  hosts: string[];
+  urls: string[];
+  names: string[];
+}
+
+/**
+ * The founder's own live product among these pages, recognised by its figures: an exact count
+ * such as 23,417 records with one of its prices, or a round count with all of two or more prices.
+ * Similar wording is never enough, since that is what a close rival looks like.
+ */
+export function findOwnProduct(idea: string, pages: (Pick<SearchResult, "url" | "content"> & { title?: string })[]): OwnProduct {
+  const own: OwnProduct = { hosts: [], urls: [], names: [] };
+  const figures = ownFigures(idea);
+  if (!figures) return own;
+  const groups = new Map<string, typeof pages>();
+  for (const page of pages) {
+    const host = hostOf(page.url);
+    // A rival's "us vs them" page may quote the founder's figures.
+    if (COMPARES.test(`${page.title ?? ""} ${new URL(page.url).pathname}`)) continue;
+    const key = SHARED_HOSTS.test(host) ? page.url : host;
+    groups.set(key, [...(groups.get(key) ?? []), page]);
+  }
+  for (const [key, group] of groups) {
+    const text = group.map((p) => `${p.title ?? ""} ${p.content}`).join("\n");
+    const [shown, money] = [new Set(numbers(text)), new Set(amounts(text))];
+    const counts = figures.counts.filter((n) => shown.has(n));
+    const prices = figures.prices.filter((n) => money.has(n));
+    const exact = counts.some((n) => Number(n) % 100 !== 0) && prices.length > 0;
+    const round = counts.length > 0 && prices.length >= 2 && prices.length === figures.prices.length;
+    if (!exact && !round) continue;
+    if (key === group[0].url) {
+      own.urls.push(key);
+      const lead = (group[0].title ?? "").replace(/^show hn:\s*/i, "").split(/\s[-–—|]\s|[|:]/)[0].trim();
+      if (lead && wordsOf(lead).length <= 4) own.names.push(lead);
+    } else {
+      own.hosts.push(key);
+      own.names.push(key, key.split(".").slice(0, -1).join(""));
+    }
+  }
+  return own;
+}
+
+/** True when a product or page is the founder's own. */
+export function isOwnProduct(item: { name?: string; host?: string; url?: string }, own: OwnProduct) {
+  const host = item.url ? hostOf(item.url) : item.host ?? "";
+  return own.hosts.some((h) => host === h || host.endsWith(`.${h}`)) ||
+    (!!item.url && own.urls.includes(item.url)) ||
+    (!!item.name && own.names.some((n) => squash(n) === squash(item.name!)));
+}
+
+const NOT_A_RIVAL = /(?:\bnot|n['’]t|\bnever) (?:(?:really|actually|necessarily) )?(?:(?:an?|the) )?(?:(?:(?:direct|true|real|actual) )?(?:rival|competitor|competing product)s?\b|direct alternative\b|directly compet|compete directly\b)/i;
+
+/** True when the board's own words or its "fit" answer say this product doesn't compete with the idea. */
+export const notARival = (row: any) =>
+  row?.fit === "other_job" || row?.fit === "other_market" || (typeof row?.difference === "string" && NOT_A_RIVAL.test(row.difference));
+
+/** Products at least half of the votes that listed them said don't compete with the idea. */
+export function rejectedRivals(votes: any[]): string[] {
+  const tally = new Map<string, { name: string; listed: number; rejected: number }>();
+  for (const vote of votes) {
+    const rows = [vote?.competitors, vote?.rivals_in_risks].flatMap((r) => (Array.isArray(r) ? r : []));
+    const perVote = new Map<string, { name: string; rejected: boolean }>();
+    for (const row of rows) {
+      const name = productName(row?.name);
+      if (!name) continue;
+      perVote.set(squash(name), { name, rejected: notARival(row) || !!perVote.get(squash(name))?.rejected });
+    }
+    for (const [key, { name, rejected }] of perVote) {
+      const t = tally.get(key) ?? { name, listed: 0, rejected: 0 };
+      tally.set(key, { name, listed: t.listed + 1, rejected: t.rejected + (rejected ? 1 : 0) });
+    }
+  }
+  return [...tally.values()].filter((t) => t.rejected * 2 >= t.listed && t.rejected > 0).map((t) => t.name);
+}
+
 export const NO_PRICE = "Pricing not found in search results";
 
 const MAX_COMPETITORS = 3; // the site refuses a verdict with more
@@ -270,10 +414,16 @@ export interface Competitor {
 
 const productName = (v: unknown) => cleanText(v, 80)?.replace(/\s*\(.*?\)/g, "").trim() || null;
 
+/** Text as the founder should read it: their own currency, no internal result ids. */
+function readable(idea: string, sources: SearchResult[]) {
+  const [money, refs] = [founderCurrency(idea, sources), refCleaner(sources, idea)];
+  return (text: string) => refs(money(text));
+}
+
 /** The evidence rule: a competitor is kept only when a search result names it, and its link and price come from results. */
-function checkCompetitor(c: any, sources: SearchResult[], products: Product[], money: (text: string) => string): Competitor | null {
+function checkCompetitor(c: any, sources: SearchResult[], products: Product[], tidy: (text: string) => string): Competitor | null {
   const name = productName(c?.name);
-  if (!name) return null;
+  if (!name || notARival(c)) return null;
   const byId = (id: unknown) => sources.find((r) => r.id === String(id ?? "").trim());
   // The product must really appear in a search result: the one it cites, or, when the
   // board cites the wrong one, any other result that names it.
@@ -281,7 +431,7 @@ function checkCompetitor(c: any, sources: SearchResult[], products: Product[], m
   if (!src) return null;
   // Link to the product's own site when we have it, not to a list that names it.
   const ownPages = [src, ...sources].filter((r) => mentions(name, r) && isOwnSite(name, r.url, products));
-  const price = cleanText(c?.pricing, 120) ?? "";
+  const price = cleanPrice(c?.pricing);
   // The product's own pages come first as proof of its price.
   const priceSrc = [...ownPages, byId(c?.pricing_source_id), src, ...sources.filter((r) => r.id.startsWith("P"))].find((r) => r && priceHolds(price, name, r, sources, products));
   return {
@@ -289,11 +439,11 @@ function checkCompetitor(c: any, sources: SearchResult[], products: Product[], m
     url: (ownPages[0] ?? src).url,
     pricing: priceSrc ? price : NO_PRICE,
     pricing_url: priceSrc?.url ?? null,
-    difference: money(cleanText(c?.difference, 200) ?? ""),
+    difference: cleanText(tidy(String(c?.difference ?? "")), 200) ?? "",
   };
 }
 
-export function buildResult(raw: any, sources: SearchResult[], searchOk: boolean, idea = "", products: Product[] = []) {
+export function buildResult(raw: any, sources: SearchResult[], searchOk: boolean, idea = "", products: Product[] = [], excluded: string[] = []) {
   const s = raw?.scores ?? {};
   const scores = {
     problem_clarity: clampScore(s.problem_clarity),
@@ -301,13 +451,11 @@ export function buildResult(raw: any, sources: SearchResult[], searchOk: boolean
     execution_difficulty: clampScore(s.execution_difficulty),
     differentiation: clampScore(s.differentiation),
   };
-  const money = founderCurrency(idea, sources);
-  const text = (v: unknown, max: number) => {
-    const t = cleanText(v, max);
-    return t && money(t);
-  };
+  const tidy = readable(idea, sources);
+  const text = (v: unknown, max: number) => (typeof v === "string" ? cleanText(tidy(v), max) : null);
+  const list = (v: unknown, items: number, max: number) => cleanList(Array.isArray(v) ? v.map((t) => text(t, max)) : [], items, max);
   const oneLiner = text(raw?.one_liner, 200);
-  const risks = cleanList(raw?.top_risks, 3, 300).map(money);
+  const risks = list(raw?.top_risks, 3, 300);
   const killer = text(raw?.killer_question, 300);
   if (Object.values(scores).some((v) => v === null) || !oneLiner || risks.length < 3 || !killer) {
     throw new VexError("internal", "verdict failed validation");
@@ -315,9 +463,9 @@ export function buildResult(raw: any, sources: SearchResult[], searchOk: boolean
   const fatalFlaw = text(raw?.fatal_flaw, 300);
   const { overall, verdict } = scoreIdea(placeInBand(raw?.band, scores as Scores), scores as Scores, fatalFlaw);
 
-  const seenNames = new Set<string>();
+  const seenNames = new Set<string>(excluded.map(squash)); // excluded products count as already listed
   const competitors = (Array.isArray(raw?.competitors) ? raw.competitors : [])
-    .map((c: any) => checkCompetitor(c, sources, products, money))
+    .map((c: any) => checkCompetitor(c, sources, products, tidy))
     // Several products can share one source (a "best tools" page), so repeats are judged by name.
     .filter((c: Competitor | null): c is Competitor => !!c && !seenNames.has(squash(c.name)) && !!seenNames.add(squash(c.name)))
     .slice(0, MAX_COMPETITORS);
@@ -338,7 +486,7 @@ export function buildResult(raw: any, sources: SearchResult[], searchOk: boolean
     case_against: text(raw?.case_against, 400) ?? "",
     competitors,
     competitors_status: !searchOk ? "unverified" : competitors.length ? "verified" : "none_found",
-    regulatory_flags: cleanList(raw?.regulatory_flags, 4, 240),
+    regulatory_flags: list(raw?.regulatory_flags, 4, 240),
     what_would_change_my_mind: text(raw?.what_would_change_my_mind, 400) ?? "",
     confidence,
     sources: sources.map(({ id, title, url }) => ({ id, title, url })),
@@ -410,12 +558,15 @@ function rivalsInRisks(risks: string[], candidates: unknown[]) {
  * come from a different vote. Every rival named in the risks that a search result backs gets a
  * place, ahead of products the risks don't name. `unsourced` holds the ones no result names:
  * look those up and call again with the new results. They are never listed without a source.
+ * `excluded` products (the founder's own, or ones the board says don't compete) are left out.
  */
 export function listRiskRivals<R extends Pick<Result, "top_risks" | "competitors" | "competitors_status">>(
-  result: R, candidates: unknown[], sources: SearchResult[], idea = "", products: Product[] = [],
+  result: R, candidates: unknown[], sources: SearchResult[], idea = "", products: Product[] = [], excluded: string[] = [],
 ): { result: R; unsourced: string[] } {
   if (result.competitors_status === "unverified") return { result, unsourced: [] };
-  const money = founderCurrency(idea, sources);
+  const tidy = readable(idea, sources);
+  const out = new Set(excluded.map(squash));
+  const rivals = (candidates as any[]).filter((c) => !notARival(c) && !out.has(squash(productName(c?.name) ?? "")));
   const list: Competitor[] = [...result.competitors];
   const named = new Set<Competitor>();
   const unsourced: string[] = [];
@@ -425,7 +576,7 @@ export function listRiskRivals<R extends Pick<Result, "top_risks" | "competitors
     const [x, y] = [wordsOf(a.name), wordsOf(b.name)];
     return squash(a.name) === squash(b.name) || (hostOf(a.url) === hostOf(b.url) && (prefix(x, y) || prefix(y, x)));
   };
-  for (const { candidate, name } of rivalsInRisks(result.top_risks, [...list, ...candidates])) {
+  for (const { candidate, name } of rivalsInRisks(result.top_risks, [...list, ...rivals])) {
     const listed = list.find((c) => squash(c.name) === squash(name));
     if (listed) {
       named.add(listed);
@@ -433,7 +584,7 @@ export function listRiskRivals<R extends Pick<Result, "top_risks" | "competitors
     }
     const backing = sources.filter((r) =>
       properNamings(name, `${r.title}\n${r.content}`).length > 0 || (mentions(name, r) && isOwnSite(name, r.url, products)));
-    const rival = checkCompetitor(candidate, backing, products, money);
+    const rival = checkCompetitor(candidate, backing, products, tidy);
     if (!rival) {
       unsourced.push(name);
       continue;
@@ -510,7 +661,7 @@ export function addPrices(competitors: Competitor[], read: unknown, sources: Sea
   return competitors.map((c) => {
     if (c.pricing_url) return c;
     const row = rows.find((p) => squash(String(p?.name ?? "")) === squash(c.name));
-    const price = cleanText(row?.pricing, 120);
+    const price = cleanPrice(row?.pricing);
     const source = sources.find((r) => r.id === String(row?.source_id ?? "").trim());
     return price && source && priceHolds(price, c.name, source, sources, products) ? { ...c, pricing: price, pricing_url: source.url } : c;
   });

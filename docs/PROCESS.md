@@ -80,6 +80,7 @@ Idea submissions include our own outreach runs, so real organic usage is lower t
 | 28 Dec | **Wider search for close rivals and safer prices** (`quick-verdict`): also searches for alternatives to the closest known rival and shortlists up to six products instead of four; looks again for missing prices and official sites; refuses prices from weak or old sources. |
 | 28 Dec | **Homepage leads with live products:** the form asks for the stage first and adapts its wording. Experiment #6 (a sample verdict above the form on alternating days) is built in, with its results on /admin. |
 | 29 Dec | **Price period fix merged:** a competitor's "per month, billed annually" price had been shown as a yearly price. Not live until the `quick-verdict` function is redeployed (redeploy not confirmed as of 30 Dec). |
+| 1 Jan 2027 | **Cleaner competitor list prepared** (`quick-verdict`), not live until the function is redeployed. A live product found in its own search is recognised by its exact figures (record count plus price) and left out (`findOwnProduct`). Prices from partner, advertising and reseller pages are refused (`isPartnerPage`): Wheel-Size's "$2000 / Month" was an ad package on its partnership page, copied with the right period. Result ids such as P1 and notes like "Pricing not found for..." are taken out of the text (`refCleaner`, `cleanPrice`). The board now says how each product fits, and ones that do another job or mainly serve another market are dropped (`rejectedRivals`), so a verdict may list fewer than 3. Live products with a count and a price in their description cost 1 more Tavily credit a run. |
 
 Resolved 8 Dec: Google sign-in no longer goes through Lovable's broker (it answered 403).
 
@@ -275,7 +276,7 @@ Some users + no repeat use + programs interested → build stage 2 next. Repeat 
 ## 7. Next steps (updated 2027-01-01)
 
 1. **Lift visit → idea**, the biggest drop-off. Experiment #6 runs until 12 Jan; the homepage doesn't change until then.
-2. **Verdict quality:** redeploy `quick-verdict` with the price period fix, then look at unrelated rivals and points the founder already answered.
+2. **Verdict quality:** redeploy `quick-verdict` with the price period fix and the 1 Jan competitor fixes, check them on live runs, then look at points the founder already answered.
 3. **Animated series:** post the finished episodes, finish Night Shift 4, make Launch Day 3, compare Idea Court and Night Shift on 19 Jan.
 4. **Programs:** start emailing again when terms begin in January, offering Vex as a ready-made class exercise instead of a tool.
 5. **Launches:** Fazier 12 Jan, TinyLaunch 18 Jan, Uneed 30 Oct.

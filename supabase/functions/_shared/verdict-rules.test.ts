@@ -1,6 +1,6 @@
 // Run with: deno test supabase/functions/_shared/verdict-rules.test.ts
 import { assert, assertEquals, assertThrows } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { addPrices, buildResult, cleanProducts, combineVotes, founderCurrency, isDated, listRiskRivals, mentions, ownSitePage, placeInBand, precheck, priceBacked, priceHolds, priceSources, scoreIdea, showsPrice, statedDomain, weaklyLinked } from "./verdict-rules.ts";
+import { addPrices, buildResult, cleanPrice, cleanProducts, combineVotes, findOwnProduct, founderCurrency, isDated, isOwnProduct, isPartnerPage, listRiskRivals, mentions, notARival, ownFigures, ownSitePage, placeInBand, precheck, priceBacked, priceHolds, priceSources, refCleaner, rejectedRivals, scoreIdea, showsPrice, statedDomain, weaklyLinked } from "./verdict-rules.ts";
 
 const sources = [
   { id: "C1", title: "MealPrep Pal - student meal planner", url: "https://mealpreppal.example/", content: "MealPrep Pal plans cheap weekly meals." },
@@ -405,4 +405,120 @@ Deno.test("a price must keep the period its source gives", () => {
   assert(backed("€90/year", page("Pro 90 € / year")) && !backed("€90/month", page("Pro 90 € / year")));
   assert(backed("$99/month", page("Team $99/year. Pro $99/month")), "one matching plan is enough");
   assert(backed("$199/year", page("Pro $199 billed annually")), "billing words alone don't rule a period out");
+});
+
+// Live data product, 1 Jan 2027: Vex listed the founder's own live product as a rival.
+const wheelIdea = "Wheel sizes for 23,417 cars built from 1990 to 2025, as a one-time file for $39 or $79.";
+const wheelHome = { title: "Wheel Fitment Tools & Verified 1990–2025 Database | FitmentBase", url: "https://fitmentbase.example/", content: "23,417 Verified YMM Records. $39 / $79 One-Time Ownership." };
+
+Deno.test("recognises the founder's own product by its exact figures", () => {
+  assertEquals(ownFigures(wheelIdea), { counts: ["23417"], prices: ["39", "79"] });
+  const own = findOwnProduct(wheelIdea, [wheelHome, { url: "https://www.wheel-size.com/", content: "60,000+ modifications. $450 /year" }]);
+  assertEquals(own.hosts, ["fitmentbase.example"]);
+  assert(isOwnProduct({ url: "https://www.fitmentbase.example/pricing" }, own));
+  assert(isOwnProduct({ name: "Fitment Base", host: "" }, own));
+  assert(!isOwnProduct({ name: "Wheel-Size.com", host: "wheel-size.com" }, own));
+  // The count and the price may come from two pages of the site.
+  const split = [{ url: "https://fitmentbase.example/", content: "23,417 vehicles" }, { url: "https://fitmentbase.example/buy", content: "Only $39" }];
+  assertEquals(findOwnProduct(wheelIdea, split).hosts, ["fitmentbase.example"]);
+});
+
+Deno.test("a close rival is never taken for the founder's own product", () => {
+  const hosts = (idea: string, content: string, title = "", url = "https://rival.example/") => findOwnProduct(idea, [{ title, url, content }]).hosts;
+  assertEquals(hosts(wheelIdea, "Wheel fitment database of cars 1990 to 2025, $39"), [], "same words and price, other count");
+  assertEquals(hosts(wheelIdea, "23,417 vehicles for $450 a year"), [], "same count, other price");
+  assertEquals(hosts(wheelIdea, wheelHome.content, "Rival vs FitmentBase"), [], "a comparison page quotes the founder");
+  assertEquals(hosts("An app with 10,000 recipes for $9", "10,000 recipes, $9 a month"), [], "round figures are common");
+  assertEquals(hosts("An app with 10,000 recipes for $9 or $49", "10,000 recipes, $9 or $49"), ["rival.example"]);
+  assertEquals(hosts("An invoicing app for $9 a month, live since 2024", "Invoicing for $9 a month since 2024"), [], "no count, no match");
+});
+
+Deno.test("a match on a shared site takes out that page and name, not the site", () => {
+  const own = findOwnProduct(wheelIdea, [{ ...wheelHome, title: "FitmentBase: wheel data | Product Hunt", url: "https://www.producthunt.com/products/fitmentbase" }]);
+  assertEquals([own.hosts, own.names], [[], ["FitmentBase"]]);
+  assert(!isOwnProduct({ url: "https://www.producthunt.com/products/other" }, own));
+});
+
+Deno.test("excluded products are not listed, from the list or from the risks", () => {
+  const all = [...newsSources, groundNews];
+  const before = buildResult(raw([...otherThree, row("Ground News", "C4")], { top_risks: newsRisks }), all, true, "", [], ["ground news", "Echosphere"]);
+  assertEquals(names(before), ["The Brief: Calm News", "Google News"]);
+  const { result, unsourced } = listRiskRivals(before, [row("Ground News", "C4")], all, "", [], ["Ground News"]);
+  assertEquals([names(result), unsourced], [names(before), []], "not looked up either");
+});
+
+// Wheel-Size, 1 Jan 2027: ad packages from its partnership page were shown as the product's price.
+Deno.test("what partners and advertisers pay is not the product's price", () => {
+  const products = [{ name: "Wheel-Size.com", host: "wheel-size.com" }];
+  const partner = { id: "P1", title: "Partnership with Wheel Size - Wheel-Size.com", url: "https://www.wheel-size.com/partnership/", content: "Wheel-Size.com Business $ 2000 / Month The partner's logo on the splash screen. Platinum $ 5000 / Month" };
+  const api = { id: "P2", title: "Wheel-Size.com API", url: "https://developer.wheel-size.com/", content: "Wheel-Size.com Basic $450 /year. Business $750 /year. All paid plans are billed annually." };
+  const wrong = "Business plan: $2000 / Month; Platinum: $5000 / Month";
+  assert(priceBacked(wrong, "Wheel-Size.com", partner), "the page does show these figures and period, so only the kind of page can rule it out");
+  assertEquals(priceSources("Wheel-Size.com", [partner, api], products).map((r) => r.id), ["P2"]);
+  const price = (pricing: string, id: string) =>
+    buildResult(raw([{ name: "Wheel-Size.com", source_id: "P2", pricing, pricing_source_id: id, difference: "" }]), [partner, api], true, "", products).competitors[0];
+  assertEquals(price(wrong, "P1").pricing_url, null);
+  assertEquals(price("$450/year; Business $750/year", "P2").pricing_url, api.url);
+  assertEquals(price("$450/month", "P2").pricing_url, null);
+  // The real page puts two amounts before one period.
+  const pair = { ...api, content: "Wheel-Size.com Business $750 $1,090 /year. Add-on $750 + $340 per year" };
+  assert(!priceBacked("$750/month", "Wheel-Size.com", pair) && priceBacked("$750/year", "Wheel-Size.com", pair));
+  const page = (url: string, title = "") => isPartnerPage({ url: `https://a.example${url}`, title });
+  assertEquals([page("/partners"), page("/advertise-with-us"), page("/x", "Become a reseller")], [true, true, true]);
+  assertEquals([page("/pricing"), page("/partnerstack-review"), page("/x", "Affiliate software pricing")], [false, false, false]);
+});
+
+// Jobber, 1 Jan 2027: "Starting at $29/mo (Pricing not found for specific plan tiers, see P1)".
+Deno.test("a price holds the price alone, without the model's notes", () => {
+  assertEquals(cleanPrice("Starting at $29/mo (Pricing not found for specific plan tiers, see P1)"), "Starting at $29/mo");
+  assertEquals(cleanPrice("$29/mo [P1]"), "$29/mo");
+  assertEquals(cleanPrice("$29/mo, see P1 and C2"), "$29/mo");
+  assertEquals(cleanPrice("Core $29/mo; other tiers not listed"), "Core $29/mo");
+  assertEquals(cleanPrice("Pricing not found"), "");
+  assertEquals(cleanPrice("Free plan; Pro $20/user/month (billed yearly)"), "Free plan; Pro $20/user/month (billed yearly)");
+  assertEquals(cleanPrice("$1,570.50 - $2,000 / year"), "$1,570.50 - $2,000 / year");
+  const jobber = [{ id: "P1", title: "Jobber pricing", url: "https://getjobber.com/pricing", content: "Jobber plans start at $29/mo for 1 user." }];
+  const note = "Starting at $29/mo (Pricing not found for specific plan tiers, see P1)";
+  const r = buildResult(raw([{ name: "Jobber", source_id: "P1", pricing: note, difference: "Broader (P1)." }]), jobber, true).competitors[0];
+  assertEquals([r.pricing, r.pricing_url, r.difference], ["Starting at $29/mo", jobber[0].url, "Broader."]);
+  const [added] = addPrices([{ ...r, pricing_url: null }], [{ name: "Jobber", pricing: "$29/mo (see E1)", source_id: "P1" }], jobber);
+  assertEquals(added.pricing, "$29/mo");
+});
+
+Deno.test("no text the founder reads holds a result id", () => {
+  const from = [{ id: "C2", title: "", url: "https://www.getjobber.com/x", content: "" }, { id: "R1", title: "", url: "https://ftc.gov/a", content: "" }];
+  const clean = refCleaner(from);
+  assertEquals(clean("Jobber already does this (C2, R1), and it is cheap [C2]."), "Jobber already does this, and it is cheap.");
+  assertEquals(clean("Jobber (scheduling, see C2) is close."), "Jobber (scheduling) is close.");
+  assertEquals(clean("C2 shows demand; result R1 sets the rules."), "getjobber.com shows demand; ftc.gov sets the rules.");
+  assertEquals(clean("Plans for  B2B and P100 pumps (EU)."), "Plans for  B2B and P100 pumps (EU).", "other text is untouched");
+  assertEquals(refCleaner(from, "Lessons for C2 English learners")("Reaching C2 (see R1) is hard."), "Reaching C2 is hard.");
+  assertEquals(refCleaner([{ id: "R2", url: "https://a.example", content: "Cloudflare R2 storage" }])("Cloudflare R2 is cheap."), "Cloudflare R2 is cheap.");
+  const r = buildResult(raw([], {
+    one_liner: "Good demand (C1).", top_risks: ["Rules (R1)", "Risk [C1]", "Risk, see P1"], killer_question: "Why you (P1)?",
+    case_for: "Paid today (C1).", case_against: "Crowded (C2).", what_would_change_my_mind: "A niche (C1).", regulatory_flags: ["Data law (R1)"],
+  }), sources, true);
+  const { sources: _ids, ...shown } = r;
+  assert(!/\b[CPRNE]\d{1,2}\b/.test(JSON.stringify(shown)), JSON.stringify(shown));
+});
+
+// Ad exchange, 1 Jan 2027: a PR firm was listed with a note that it isn't a direct rival.
+Deno.test("drops a product the board itself says doesn't compete", () => {
+  const no = ["Presswell is a PR firm, not a direct rival.", "It isn't a direct competitor.", "They don't directly compete.", "Not really a competitor."];
+  for (const difference of no) assert(notARival({ difference }), difference);
+  const yes = ["Not free.", "Doesn't compete on price.", "Direct rival with no free plan.", "It is not the only competitor.", ""];
+  for (const difference of yes) assert(!notARival({ difference }), difference);
+  assert(notARival({ fit: "other_job" }) && notARival({ fit: "other_market" }) && !notARival({ fit: "part_of_job" }) && !notARival({}));
+  const list = [{ ...row("Echosphere", "C1"), difference: no[0] }, row("Google News", "C3")];
+  assertEquals(names(buildResult(raw(list), newsSources, true)), ["Google News"]);
+});
+
+Deno.test("a product is rejected when at least half of the votes that list it say so", () => {
+  const ok = { name: "Presswell", difference: "Paid service." };
+  const no = { name: "presswell", fit: "other_job", difference: "PR firm." };
+  const vote = (...competitors: unknown[]) => ({ competitors });
+  assertEquals(rejectedRivals([vote(no), vote(), vote()]), ["presswell"]);
+  assertEquals(rejectedRivals([vote(ok), vote(no), vote()]).length, 1);
+  assertEquals(rejectedRivals([vote(ok), vote(ok), vote(no)]), []);
+  assertEquals(rejectedRivals([null, {}, vote(ok)]), []);
 });
