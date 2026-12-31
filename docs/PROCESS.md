@@ -13,12 +13,12 @@ Last updated: 2026-12-31
 - **Pricing:** free during beta. A $9 full report is planned. **Current focus is usage, not payment.**
 - **Stack:** Vite + React + Tailwind/shadcn front end on Lovable; Supabase (Postgres, auth, edge functions) for the backend; OpenRouter for model calls since 20 Dec, with the Lovable AI gateway as the fallback. Live at **https://vexai.win** (Cloudflare Pages, auto-deploys every push to `main`). Lovable also syncs from `main`; its copy (`vex-ai.lovable.app`) and the backend functions update from Lovable, where **Publish** still applies.
 
-### Funnel, last 7 days (from /admin on 2026-12-30)
+### Funnel, last 7 days (from /admin on 2026-12-31)
 
 | Step | Visitors |
 |---|---|
-| Visitors | 124 |
-| Ran an idea | 12 |
+| Visitors | 115 |
+| Ran an idea | 11 |
 | Saw a verdict | not checked |
 | Opened a full report | not checked |
 
@@ -100,12 +100,12 @@ Marketing runs from a separate local workspace (not in this repo) with a playboo
 
 ### Launches and listings
 
-| Site | Status on 2026-12-30 |
+| Site | Status on 2026-12-31 |
 |---|---|
 | Indie Hackers product page | Live since 7 Dec |
 | AlternativeTo | Live since 9 Dec |
 | SaaSHub | Live since 9 Dec, 0 reviews |
-| Peerlist | Launched 14 Dec, 4 upvotes |
+| Peerlist | Launched 14 Dec, 4 upvotes on 30 Dec, no outside comments |
 | Product Hunt | Launched 16 Dec: 2 followers, no reviews, no outside comments |
 | FutureTools | Submitted 7 Dec, last known as waiting for review |
 | Uneed (free line) | Planned for 1 Jan 2027 |
@@ -134,12 +134,12 @@ Each series gets 6 episodes. Idea Court and Night Shift are compared on 19 Jan 2
 | Idea Court 3 | Posted 27 Dec on both (40 s) |
 | Night Shift 2 | Posted 29 Dec on both (71 s) |
 | Launch Day 1 | Posted 30 Dec on both (71 s) |
-| Idea Court 4 | Finished and approved (47 s). Planned for 31 Dec |
+| Idea Court 4 | Finished and approved (47 s). Planned for 31 Dec but not posted: the computer went to sleep during the posting run. New date not set |
 | Idea Court 5 and 6 | Finished and approved. Planned for 4 and 7 Jan |
 | Launch Day 2 | Finished and approved (66 s). Planned for 6 Jan |
 | Launch Day 3 | Script approved |
-| Night Shift 3 | Rough cut approved (78 s). Planned for 1 Jan if the final is approved |
-| Night Shift 4 | Script drafted, waiting for the owner's review |
+| Night Shift 3 | Finished and approved (78 s). Planned for 1 Jan |
+| Night Shift 4 | Script approved 31 Dec; the look is waiting for the owner's review. Planned for 5 Jan |
 
 ### Content: from ads to audience (changed 2026-12-05)
 
@@ -194,13 +194,14 @@ Memes and reactions carry no call to action. Formats are judged on follows, shar
 - **Biggest drop-off:** visit → idea. On 17–18 Dec, 593 visitors led to 54 people running one (9%), up from 4% the week before.
 - **Founder feedback that changed the product:** the stage question (16 Dec) and listing rivals named in the risks (26 Dec).
 
-### Update, 27–30 December
+### Update, 27–31 December
 
-- **Usage is still small:** 3 visitors ran an idea in the 24 hours to the 29 Dec reading and 5 in the 24 hours to the 30 Dec one (out of 16 and 19 visitors; our own runs included).
+- **Usage is still small:** 3 visitors ran an idea in the 24 hours to the 29 Dec reading and 5 in the 24 hours to the 30 Dec one (out of 16 and 19 visitors; our own runs included). On 31 Dec, nobody out of 12 visitors.
 - **Indie Hackers replies:** 20 of the 43 founders first contacted there in the week of 21–27 Dec replied (47%).
 - **Most detailed criticism so far (30 Dec):** a founder who ran their live product said one listed rival had no connection to it, some advisors understood the business better than others, the verdict raised points the text had already answered, and 1,500 characters is too short.
 - **Best reel in the week of 21–27 Dec:** Night Shift 1, with 302 views on Instagram.
-- **Experiment #6, day 1:** 1 of 3 homepage visitors ran an idea with the sample verdict shown. Far too few to read.
+- **Indie Hackers comments (30 Dec):** 6 of the 8 founders we commented to had answered by the next day, and 2 said they are changing their pages because of it. None said they had run Vex or would: the advice gets answers, the invite at the end mostly doesn't.
+- **Experiment #6, first two days (31 Dec reading):** 1 of 7 homepage visitors ran an idea with the sample verdict shown, 0 of 3 without it. Far too few to read; one visit may be our own.
 
 ---
 
@@ -271,11 +272,11 @@ Some users + no repeat use + programs interested → build stage 2 next. Repeat 
 
 ---
 
-## 7. Next steps (updated 2026-12-30)
+## 7. Next steps (updated 2026-12-31)
 
 1. **Lift visit → idea**, the biggest drop-off. Experiment #6 runs until 12 Jan; the homepage doesn't change until then.
 2. **Verdict quality:** redeploy `quick-verdict` with the price period fix, then look at unrelated rivals and points the founder already answered.
-3. **Animated series:** post the finished episodes, finish Night Shift 3, make Launch Day 3, compare Idea Court and Night Shift on 19 Jan.
+3. **Animated series:** post the finished episodes (Idea Court 4 needs a new date), make Night Shift 4 and Launch Day 3, compare Idea Court and Night Shift on 19 Jan.
 4. **Programs:** start emailing again when terms begin in January, offering Vex as a ready-made class exercise instead of a tool.
 5. **Launches:** Uneed 1 Jan, Fazier 12 Jan, TinyLaunch 18 Jan.
 6. Still open: no source attribution for homepage runs.
