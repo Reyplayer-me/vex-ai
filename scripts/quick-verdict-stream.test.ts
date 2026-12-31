@@ -399,7 +399,7 @@ async function ownProductRun(stage: "live" | "idea") {
     webSearch: async (q: string) => (/ pricing plans |official website$/.test(q) ? [] : pages),
     webExtract: async (urls: string[]) => {
       extracts.push(urls);
-      return urls.includes("https://fitmentbase.example") ? [{ url: "https://fitmentbase.example", content: "23,417 Verified Records. $39 / $79 One-Time Ownership" }] : [];
+      return urls.filter((url) => url === "https://fitmentbase.example").map((url) => ({ url, content: "23,417 Verified Records. $39 / $79 One-Time Ownership" }));
     },
     clientIp: () => "test-ip",
     getUser: async () => null,
@@ -429,7 +429,7 @@ describe("quick-verdict own product and weak matches", () => {
     const { result, prompt, names } = await ownProductRun("live");
     expect(names).toEqual(["Wheel-Size.com"]);
     expect(prompt).not.toContain("FitmentBase");
-    expect(result.sources.some((s: { url: string }) => s.url.includes("fitmentbase"))).toBe(false);
+    expect(result.sources.map((s: { url: string }) => new URL(s.url).hostname)).not.toContain("fitmentbase.example");
     expect(result.one_liner).toBe("One-time pricing is a real angle.");
   });
   test("an idea that isn't live is not checked, and costs no extra page reads", async () => {

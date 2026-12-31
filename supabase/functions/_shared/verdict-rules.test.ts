@@ -485,6 +485,17 @@ Deno.test("a price holds the price alone, without the model's notes", () => {
   assertEquals(added.pricing, "$29/mo");
 });
 
+Deno.test("long runs of spaces and brackets don't slow the cleaning down", () => {
+  const from = [{ id: "P1", url: "https://a.example" }];
+  const started = performance.now();
+  for (const filler of [" ", "( ", ", ", "see ", "C1,", "$1 "]) {
+    const long = `${filler.repeat(20_000)}x P1 not found`;
+    refCleaner(from)(long);
+    cleanPrice(long);
+  }
+  assert(performance.now() - started < 2_000, "linear, so far under this");
+});
+
 Deno.test("no text the founder reads holds a result id", () => {
   const from = [{ id: "C2", title: "", url: "https://www.getjobber.com/x", content: "" }, { id: "R1", title: "", url: "https://ftc.gov/a", content: "" }];
   const clean = refCleaner(from);

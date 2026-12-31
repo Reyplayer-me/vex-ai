@@ -164,7 +164,7 @@ function amountPeriods(text: string) {
     const word: RegExpMatchArray | null = after.match(PER);
     let period: string = (word?.[1] ?? word?.[2] ?? "")[0]?.toLowerCase().replace("a", "y") ?? "";
     // "$29 - $46/month", "$750 $1,090 /year": the first amount shares the second one's period.
-    if (!period && next && /^\s*(?:-|–|—|to|\+)?\s*$/.test(text.slice(end, next.start))) period = next.period;
+    if (!period && next && /^(?:-|–|—|to|\+)?$/.test(text.slice(end, next.start).trim())) period = next.period;
     out.push({ amount: numbers(m[1] ?? m[2])[0], period });
     next = { period, start: m.index };
   }
@@ -267,8 +267,17 @@ export function founderCurrency(idea: string, sources: Pick<SearchResult, "conte
 
 // Ids the prompts give each result (C2, P1...). They mean nothing to the founder.
 const REF = "[CPRNE]\\d{1,2}(?![\\p{L}\\p{N}])";
-const REFS = `(?<![\\p{L}\\p{N}])${REF}(?:\\s*(?:,|and|&|-|–)\\s*${REF})*`;
-const tidySpaces = (text: string) => text.replace(/\s+([,.;:!?])/g, "$1").replace(/\s{2,}/g, " ").replace(/^[\s,;]+|[\s,;]+$/g, "");
+// Spaces are counted, not open-ended, so a long run of them can't slow these patterns down.
+const REFS = `(?<![\\p{L}\\p{N}])${REF}(?:\\s{0,3}(?:,|and|&|-|–)\\s{0,3}${REF})*`;
+
+/** One space between words, none before punctuation, and no stray separators at either end. */
+function tidySpaces(text: string) {
+  const out = text.split(/\s/).filter(Boolean).join(" ").replace(/ ([,.;:!?])/g, "$1");
+  let [start, end] = [0, out.length];
+  while (start < end && " ,;".includes(out[start])) start++;
+  while (end > start && " ,;".includes(out[end - 1])) end--;
+  return out.slice(start, end);
+}
 
 /**
  * Returns a function that takes result ids out of text the founder reads. "(C2, C3)" and "see P1"
@@ -280,17 +289,17 @@ export function refCleaner(sources: (Pick<SearchResult, "id" | "url"> & { title?
   const theirs = new Set(ids(idea));
   const codes = new Set(sources.flatMap((r) => ids(`${r.title ?? ""} ${r.content ?? ""}`)));
   const internal = (text: string) => ids(text).length > 0 && ids(text).every((id) => !theirs.has(id));
-  const onlyRefs = new RegExp(`^\\s*(?:(?:see|sources?|results?|refs?|per|from|via|in|and|&)[\\s:]*)*${REFS}\\s*$`, "iu");
+  const onlyRefs = new RegExp(`^(?:(?:see|sources?|results?|refs?|per|from|via|in|and|&)[\\s:]{0,3})*${REFS}$`, "iu");
   return (text: string) => {
     if (ids(text).every((id) => theirs.has(id))) return text;
     const out = text
-      .replace(/\s*[([]([^()[\]]*)[)\]]/g, (all, inner: string) => {
+      .replace(/\s{0,3}[([]([^()[\]]*)[)\]]/g, (all, inner: string) => {
         const parts = inner.split(/[,;]/);
-        const kept = parts.filter((part) => !(onlyRefs.test(part) && internal(part)));
+        const kept = parts.filter((part) => !(onlyRefs.test(part.trim()) && internal(part)));
         return kept.length === parts.length ? all : kept.length ? ` (${kept.join(",").trim()})` : "";
       })
-      .replace(new RegExp(`[,;]?\\s*(?<![\\p{L}])(?:see|sources?:)\\s+(?:results?\\s+)?${REFS}`, "giu"), (all) => (internal(all) ? "" : all))
-      .replace(new RegExp(`(?:(?<![\\p{L}])(?:results?|sources?)\\s+)?(?<![\\p{L}\\p{N}])(${REF})`, "gu"), (all, id: string) => {
+      .replace(new RegExp(`[,;]?\\s{0,3}(?<![\\p{L}])(?:see|sources?:)\\s{1,3}(?:results?\\s{1,3})?${REFS}`, "giu"), (all) => (internal(all) ? "" : all))
+      .replace(new RegExp(`(?:(?<![\\p{L}])(?:results?|sources?)\\s{1,3})?(?<![\\p{L}\\p{N}])(${REF})`, "gu"), (all, id: string) => {
         const source = theirs.has(id) || codes.has(id) ? undefined : sources.find((r) => r.id === id);
         return source ? hostOf(source.url) : all;
       });
@@ -304,9 +313,9 @@ const NOT_STATED = /\b(?:not (?:found|listed|shown|stated|given|available|disclo
 export function cleanPrice(value: unknown) {
   if (typeof value !== "string") return "";
   let price = refCleaner([])(value)
-    .replace(new RegExp(`\\s*(?:\\b(?:per|from|in|via|on)\\s+)?(?<![\\p{L}\\p{N}])[CPR]\\d{1,2}(?![\\p{L}\\p{N}])`, "gu"), "")
-    .replace(/\s*[([]([^()[\]]*)[)\]]/g, (all, inner: string) => (NOT_STATED.test(inner) ? "" : all));
-  if (NOT_STATED.test(price)) price = price.split(/(?:[;,|.]|\s[-–—])\s+/).filter((part) => !NOT_STATED.test(part)).join("; ");
+    .replace(new RegExp(`\\s{0,3}(?:\\b(?:per|from|in|via|on)\\s{1,3})?(?<![\\p{L}\\p{N}])[CPR]\\d{1,2}(?![\\p{L}\\p{N}])`, "gu"), "")
+    .replace(/\s{0,3}[([]([^()[\]]*)[)\]]/g, (all, inner: string) => (NOT_STATED.test(inner) ? "" : all));
+  if (NOT_STATED.test(price)) price = price.split(/(?:[;,|.]|\s[-–—])\s/).filter((part) => !NOT_STATED.test(part)).join("; ");
   return cleanText(tidySpaces(price), 120) ?? "";
 }
 
