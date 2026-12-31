@@ -488,10 +488,11 @@ Deno.test("a price holds the price alone, without the model's notes", () => {
 Deno.test("long runs of spaces and brackets don't slow the cleaning down", () => {
   const from = [{ id: "P1", url: "https://a.example" }];
   const started = performance.now();
-  for (const filler of [" ", "( ", ", ", "see ", "C1,", "$1 "]) {
+  for (const filler of [" ", "( ", ", ", "see ", "C1,", "$1 ", "9", "9,"]) {
     const long = `${filler.repeat(20_000)}x P1 not found`;
     refCleaner(from)(long);
     cleanPrice(long);
+    ownFigures(long);
   }
   assert(performance.now() - started < 2_000, "linear, so far under this");
 });

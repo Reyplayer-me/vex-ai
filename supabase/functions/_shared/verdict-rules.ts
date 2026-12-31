@@ -144,9 +144,12 @@ export const showsPrice = (text: string) => MONEY.test(text);
 const numbers = (text: string) =>
   (text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => String(Number(n.replace(/,/g, ""))));
 
+// Lengths are capped because this also reads the founder's text: a long run of digits mustn't slow it down.
+const MONEY_AMOUNT = /[$£€₹¥]\s{0,3}(\d[\d,]{0,15}(?:\.\d{1,6})?)|(\d[\d,]{0,15}(?:\.\d{1,6})?)\s?[€£₹]/g;
+
 /** Amounts written with a currency sign: "$14" but not the 5 in "5 task lists". */
 const amounts = (text: string) =>
-  [...text.matchAll(/[$£€₹¥]\s{0,3}(\d[\d,]*(?:\.\d+)?)|(\d[\d,]*(?:\.\d+)?)\s?[€£₹]/g)].flatMap((m) => numbers(m[1] ?? m[2]));
+  [...text.matchAll(MONEY_AMOUNT)].flatMap((m) => numbers(m[1] ?? m[2]));
 
 const PER = /(?:\/|\b(?:per|an?|each|every)\s)\s*(mo|month|yr|year|annum|wk|week)\b|^\s*(monthly|yearly|annually|weekly)\b/i;
 
@@ -155,7 +158,7 @@ const PER = /(?:\/|\b(?:per|an?|each|every)\s)\s*(mo|month|yr|year|annum|wk|week
  * Billing words alone ("$199 billed annually") don't say which, so they give nothing.
  */
 function amountPeriods(text: string) {
-  const found = [...text.matchAll(/[$£€₹¥]\s{0,3}(\d[\d,]*(?:\.\d+)?)|(\d[\d,]*(?:\.\d+)?)\s?[€£₹]/g)];
+  const found = [...text.matchAll(MONEY_AMOUNT)];
   const out: { amount: string; period: string }[] = [];
   let next: { period: string; start: number } | null = null;
   for (const m of found.reverse()) {
