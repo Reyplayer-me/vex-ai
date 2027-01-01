@@ -396,7 +396,7 @@ async function ownProductRun(stage: "live" | "idea") {
         confidence: "high",
       };
     },
-    webSearch: async (q: string) => (/ pricing plans |official website$/.test(q) ? [] : pages),
+    webSearch: async (q: string) => (q.includes(" pricing plans ") || q.endsWith("official website") ? [] : pages),
     webExtract: async (urls: string[]) => {
       extracts.push(urls);
       return urls.filter((url) => url === "https://fitmentbase.example").map((url) => ({ url, content: "23,417 Verified Records. $39 / $79 One-Time Ownership" }));
