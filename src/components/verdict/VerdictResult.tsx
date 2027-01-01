@@ -15,6 +15,16 @@ const LIVE_LABEL: Record<Verdict, string> = {
   KILL: "Rethink it before you build more",
 };
 
+// An older verdict opened on another device: we don't know the stage, so don't assume nothing is built.
+const UNKNOWN_LABEL: Record<Verdict, string> = {
+  PROCEED: "Worth pursuing",
+  PIVOT: "Promising: sharpen it first",
+  KILL: "Rethink it first",
+};
+
+const labelFor = (verdict: Verdict, stage: FounderStage | null) =>
+  stage === null ? UNKNOWN_LABEL[verdict] : stage === "live" ? LIVE_LABEL[verdict] : VERDICT_STYLE[verdict].label;
+
 export const VerdictStamp = ({ verdict, size = "lg" }: { verdict: Verdict; size?: "sm" | "lg" }) => {
   const s = VERDICT_STYLE[verdict];
   return (
@@ -104,7 +114,7 @@ export const VerdictResult = ({ idea, result, stage = "idea" }: { idea: string; 
       <Card className={cn("text-center", style.bg, style.border, "border")}>
         <p className="mb-4 line-clamp-3 text-sm text-muted-foreground">“{idea}”</p>
         <VerdictStamp verdict={result.verdict} />
-        <p className={cn("mt-3 text-sm font-semibold uppercase tracking-wide", style.text)}>{stage === "live" ? LIVE_LABEL[result.verdict] : style.label}</p>
+        <p className={cn("mt-3 text-sm font-semibold uppercase tracking-wide", style.text)}>{labelFor(result.verdict, stage)}</p>
         <p className="mt-4 font-orbitron text-5xl font-extrabold text-foreground tabular-nums">
           {result.overall_score.toFixed(1)}
           <span className="text-2xl text-muted-foreground">/10</span>
@@ -145,7 +155,7 @@ export const VerdictResult = ({ idea, result, stage = "idea" }: { idea: string; 
       )}
 
       <Card className="border-advisor-risk/40">
-        <CardTitle icon={HelpCircle}>{QUESTION_TITLE[stage ?? "idea"]}</CardTitle>
+        <CardTitle icon={HelpCircle}>{QUESTION_TITLE[stage ?? "live"]}</CardTitle>
         <p className="text-lg font-medium text-foreground">{result.killer_question}</p>
         <p className="mt-2 text-xs text-muted-foreground">From the Risk Analyst</p>
       </Card>
