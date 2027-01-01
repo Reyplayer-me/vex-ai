@@ -17,7 +17,7 @@ const raw = (competitors: unknown[], extra: Record<string, unknown> = {}) => ({
   fatal_flaw: "",
   competitors,
   regulatory_flags: [],
-  what_would_change_my_mind: "Ten pre-orders.",
+  how_to_make_it_stronger: "Ten pre-orders.",
   confidence: "high",
   ...extra,
 });
@@ -27,6 +27,10 @@ Deno.test("keeps competitors backed by a search result and uses that result's UR
   assertEquals(r.competitors.length, 1);
   assertEquals(r.competitors[0].url, "https://mealpreppal.example/");
   assertEquals(r.competitors_status, "verified");
+});
+
+Deno.test("shows the board's advice on making the idea stronger under the name saved verdicts use", () => {
+  assertEquals(buildResult(raw([]), sources, true).what_would_change_my_mind, "Ten pre-orders.");
 });
 
 Deno.test("drops competitors with no source, an unknown source, or a name the source doesn't mention", () => {

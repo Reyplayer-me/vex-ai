@@ -339,7 +339,10 @@ export function buildResult(raw: any, sources: SearchResult[], searchOk: boolean
     competitors,
     competitors_status: !searchOk ? "unverified" : competitors.length ? "verified" : "none_found",
     regulatory_flags: cleanList(raw?.regulatory_flags, 4, 240),
-    what_would_change_my_mind: text(raw?.what_would_change_my_mind, 400) ?? "",
+    // The board is asked for "how to make it stronger", which is the heading this is shown under.
+    // Asked what would change its mind, it sometimes listed what would lower the score instead.
+    // The result keeps the old name so saved verdicts still load.
+    what_would_change_my_mind: text(raw?.how_to_make_it_stronger, 400) ?? "",
     confidence,
     sources: sources.map(({ id, title, url }) => ({ id, title, url })),
   };
