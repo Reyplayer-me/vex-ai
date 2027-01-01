@@ -13,7 +13,7 @@ const MAX_IDEA = 1500;
 const MAX_AUDIENCE = 200;
 const CACHE_HOURS = 24;
 const BOARD_VOTES = 3; // the board scores each idea this many times; see combineVotes
-const PROMPT_VERSION = "v18"; // bump when scoring changes, so cached verdicts aren't reused
+const PROMPT_VERSION = "v19"; // bump when scoring changes, so cached verdicts aren't reused
 
 
 const SCREEN_SCHEMA = {
