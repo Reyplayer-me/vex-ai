@@ -430,6 +430,7 @@ serve(async (req) => {
           const evidence = sources.length
             ? sources.map((r) => `[${r.id}] ${asData(r.title)}\nURL: ${r.url}\n${asData(r.content)}`).join("\n\n")
             : "NO SEARCH RESULTS AVAILABLE. Return an empty competitors list.";
+          const models = new Set<string>();
           const vote = () => aiToolCall<any>({
             system: STAGE_RULES[stage] ? `${VERDICT_SYSTEM}\n\n${STAGE_RULES[stage]}` : VERDICT_SYSTEM,
             user: `${ideaBlock}\n<search_results>\n${evidence}\n\nLikely closest products: ${asData(shortlist.products.map((p) => p.name).join(", ")) || "none"}\n</search_results>\n\nGive the board's verdict. In competitors, start with the likely closest products that a result names (up to 3), skipping any that don't do part of this job or that these buyers wouldn't choose between.`,
@@ -438,6 +439,7 @@ serve(async (req) => {
             maxTokens: 3000,
             timeoutMs: 50_000,
             temperature: 0.7, // independent readings, so averaging them means something
+            onModel: (model) => models.add(model),
           });
 
           // One failed or malformed vote is fine; all of them failing is not.
@@ -482,6 +484,10 @@ serve(async (req) => {
             if (site && ![...sources, ...extra].some((r) => r.url === site.url)) extra.push({ ...site, id: `N${extra.length + 1}` });
           }
           result.sources = [...verdict.sources, ...extra.map(({ id, title, url }) => ({ id, title, url }))];
+          // Saved with the verdict, so it reads correctly on any device and results can be compared by version.
+          result.stage = stage;
+          result.prompt_version = PROMPT_VERSION;
+          result.models = [...models].sort();
           if (searchOk) {
             await db.from("verdict_cache").upsert({ input_hash: inputHash, result, created_at: new Date().toISOString() });
           }

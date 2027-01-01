@@ -376,7 +376,8 @@ async function ownProductRun(stage: "live" | "idea") {
     ...vex,
     ...rules,
     serve: (callback: typeof handler) => { handler = callback; },
-    aiToolCall: async ({ toolName, user }: { toolName: string; user: string }) => {
+    aiToolCall: async ({ toolName, user, onModel }: { toolName: string; user: string; onModel?: (model: string) => void }) => {
+      onModel?.("test/board-model");
       if (toolName === "prepare_research") return { status: "ok", short_name: "wheel fitment database", known_products: [] };
       if (toolName === "shortlist_products") return { products: [{ name: "FitmentBase", domain: "fitmentbase.example" }, { name: "Wheel-Size.com", domain: "wheel-size.com" }] };
       if (toolName === "read_prices") return { prices: [] };
@@ -436,5 +437,23 @@ describe("quick-verdict own product and weak matches", () => {
     const { names, homes } = await ownProductRun("idea");
     expect(names).toEqual(["FitmentBase", "Wheel-Size.com"]);
     expect(homes).toEqual([]);
+  });
+});
+
+describe("how a verdict was made is saved with it", () => {
+  test("the stage, version and model are in the result, and the site accepts them", async () => {
+    for (const stage of ["live", "idea"]) {
+      const { result } = await ownProductRun(stage);
+      expect(result.stage).toBe(stage);
+      expect(result.prompt_version).toMatch(/^v\d+$/);
+      expect(result.models).toEqual(["test/board-model"]);
+      expect(quickVerdictSchema.parse(result).stage).toBe(stage);
+    }
+  });
+  test("an unexpected stage never makes a verdict unreadable", async () => {
+    const { result } = await ownProductRun("live");
+    expect(quickVerdictSchema.parse({ ...result, stage: "paused" }).stage).toBeUndefined();
+    const { stage: _stage, prompt_version: _version, ...older } = result;
+    expect(quickVerdictSchema.safeParse(older).success).toBe(true);
   });
 });

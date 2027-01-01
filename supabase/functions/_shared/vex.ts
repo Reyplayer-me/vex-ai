@@ -159,6 +159,8 @@ interface ToolCallOptions {
   timeoutMs?: number;
   /** 0 for research steps, so the same idea gets the same searches. */
   temperature?: number;
+  /** Told which model answered: the provider may use the backup instead of the one asked for. */
+  onModel?: (model: string) => void;
 }
 
 // OpenRouter model ids for the models our functions ask for: a main model and a
@@ -237,7 +239,9 @@ export async function aiToolCall<T>(opts: ToolCallOptions): Promise<T> {
         lastDetail = "AI response had no tool call";
         continue;
       }
-      return JSON.parse(args) as T;
+      const parsed = JSON.parse(args) as T;
+      if (typeof data?.model === "string") opts.onModel?.(data.model);
+      return parsed;
     } catch (err) {
       if (err instanceof VexError) throw err;
       lastDetail = err instanceof Error ? `${err.name}: ${err.message}` : String(err);

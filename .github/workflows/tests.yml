@@ -1,0 +1,37 @@
+name: Tests
+
+# Kept apart from security.yml: this checks that Vex behaves, that one checks it is safe.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Type check
+        run: npx tsc --noEmit -p tsconfig.app.json
+      - name: Lint
+        run: npx eslint . --quiet
+      - name: Site and verdict tests
+        run: npx --yes bun@1.5.0 test scripts/
+      - name: Scoring rule tests
+        run: npx --yes deno@2.9.10 test --allow-read --allow-env --node-modules-dir=none supabase/functions/_shared/
+      - name: Check the verdict and report functions
+        run: npx --yes deno@2.9.10 check --node-modules-dir=none supabase/functions/quick-verdict/index.ts supabase/functions/full-report/index.ts
+      - name: Build
+        run: npm run build

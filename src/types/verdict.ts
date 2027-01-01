@@ -33,6 +33,9 @@ export const quickVerdictSchema = z.object({
   what_would_change_my_mind: z.string(),
   confidence: z.enum(["low", "medium", "high"]),
   sources: z.array(z.object({ id: z.string(), title: z.string(), url: z.string() })).optional(),
+  // How the verdict was made. Missing on verdicts from before 2 Jan 2027, and never a reason to reject one.
+  stage: z.enum(["idea", "building", "live"]).optional().catch(undefined),
+  prompt_version: z.string().optional().catch(undefined),
 });
 
 export type QuickVerdict = z.infer<typeof quickVerdictSchema>;

@@ -123,7 +123,7 @@ const IdeaPage = () => {
     autoRef.current = true;
     params.delete("unlock");
     setParams(params, { replace: true });
-    const stage = recallStage(id) ?? "idea";
+    const stage = recallStage(id) ?? view.result.stage ?? "idea";
     generate(stage === "live" ? null : recallTechnical(id), stage);
   }, [user, view, params, setParams, id, generate]);
 
@@ -168,7 +168,7 @@ const IdeaPage = () => {
         {status === "ready" && view && (
           <div className="space-y-6">
             <h1 className="sr-only">The board's verdict</h1>
-            <VerdictResult idea={view.idea} result={view.result} stage={recallScoredStage(view.id)} />
+            <VerdictResult idea={view.idea} result={view.result} stage={view.result.stage ?? recallScoredStage(view.id) ?? view.report?.stage ?? null} />
             <ShareVerdict
               ideaId={view.id}
               idea={view.idea}
@@ -193,6 +193,7 @@ const IdeaPage = () => {
                 ideaId={view.id}
                 claimToken={view.claimToken}
                 signedIn={!!user && !view.claimToken}
+                savedStage={view.result.stage}
                 generating={generating}
                 error={reportError}
                 onGenerate={generate}
@@ -204,6 +205,7 @@ const IdeaPage = () => {
             </Button>
             <p className="text-center text-xs text-muted-foreground">
               Vex gives structured opinions, not guarantees. It's not financial or legal advice.
+              {view.result.prompt_version && ` Scoring version ${view.result.prompt_version}.`}
             </p>
           </div>
         )}

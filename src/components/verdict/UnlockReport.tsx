@@ -88,6 +88,8 @@ interface Props {
   ideaId: string;
   claimToken: string | null;
   signedIn: boolean;
+  /** The stage saved with the verdict, used when this device has no answer of its own. */
+  savedStage?: FounderStage;
   generating: boolean;
   error: string | null;
   onGenerate: (technical: boolean | null, stage: FounderStage) => void;
@@ -97,8 +99,8 @@ interface Props {
 // holding the run's claim token can both generate it. Signing in is only offered
 // afterwards, to save the report (SaveReport). The stage question is preselected
 // ("Just an idea"), so the button always works; the answer reshapes the report.
-export const UnlockReport = ({ ideaId, claimToken, signedIn, generating, error, onGenerate }: Props) => {
-  const [stage, setStage] = useState<FounderStage>(recallStage(ideaId) ?? "idea");
+export const UnlockReport = ({ ideaId, claimToken, signedIn, savedStage, generating, error, onGenerate }: Props) => {
+  const [stage, setStage] = useState<FounderStage>(recallStage(ideaId) ?? savedStage ?? "idea");
   const [technical, setTechnical] = useState<boolean | null>(recallTechnical(ideaId));
   const canGenerate = signedIn || !!claimToken;
 
