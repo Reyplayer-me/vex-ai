@@ -121,7 +121,7 @@ function load(file: string, names: string[], deps: Record<string, unknown> = {})
 // Bilingual news feed, 24 Dec 2026: the risks named Ground News, the list didn't.
 async function newsRun(groundNewsExists: boolean, ownSite?: { title: string; url: string; content: string }[] | null) {
   const vex = load("vex.ts", ["asData", "clampScore", "cleanList", "cleanText", "corsHeaders", "DATA_RULE", "fail", "friendly", "MONEY_RULE", "VexError"]);
-  const rules = load("verdict-rules.ts", ["addPrices", "buildResult", "cleanProducts", "combineVotes", "isOwnSite", "listRiskRivals", "MAX_SHORTLIST", "mentions", "ownSitePage", "precheck", "priceSources", "showsPrice", "statedDomain", "weaklyLinked"], vex);
+  const rules = load("verdict-rules.ts", ["addPrices", "buildResult", "cleanProducts", "combineVotes", "findOwnProduct", "isOwnProduct", "isOwnSite", "isPartnerPage", "listRiskRivals", "MAX_SHORTLIST", "mentions", "ownFigures", "ownSitePage", "precheck", "priceSources", "rejectedRivals", "showsPrice", "statedDomain", "weaklyLinked"], vex);
   const page = (name: string, url: string) => ({ title: name, url, content: `${name} is a news app.` });
   const pages = [page("Echosphere", "https://echosphere.example/"), page("Calm Brief", "https://calmbrief.example/"), page("Google News", "https://news.google.com/")];
   const queries: string[] = [];
@@ -224,7 +224,7 @@ async function rivalRun({ known, alternatives, shortlist = [], prices = [], pric
   prices?: unknown; priceSearch?: Page[] | null; siteSearch?: Page[] | null; extract?: Record<string, string>;
 }) {
   const vex = load("vex.ts", ["asData", "clampScore", "cleanList", "cleanText", "corsHeaders", "DATA_RULE", "fail", "friendly", "MONEY_RULE", "VexError"]);
-  const rules = load("verdict-rules.ts", ["addPrices", "buildResult", "cleanProducts", "combineVotes", "isOwnSite", "listRiskRivals", "MAX_SHORTLIST", "mentions", "ownSitePage", "precheck", "priceSources", "showsPrice", "statedDomain", "weaklyLinked"], vex);
+  const rules = load("verdict-rules.ts", ["addPrices", "buildResult", "cleanProducts", "combineVotes", "findOwnProduct", "isOwnProduct", "isOwnSite", "isPartnerPage", "listRiskRivals", "MAX_SHORTLIST", "mentions", "ownFigures", "ownSitePage", "precheck", "priceSources", "rejectedRivals", "showsPrice", "statedDomain", "weaklyLinked"], vex);
   const queries: string[] = [];
   const prompts: Record<string, string> = {};
   let handler: ((req: Request) => Promise<Response>) | undefined;
@@ -350,5 +350,91 @@ describe("quick-verdict second look for prices and sites", () => {
       const { result } = await run({ siteSearch: [about], extract });
       expect(rival(result).url).toBe(list.url);
     }
+  });
+});
+
+// Live data product, 1 Jan 2027: a live product turned up in its own search and was listed as a rival.
+async function ownProductRun(stage: "live" | "idea") {
+  const vex = load("vex.ts", ["asData", "clampScore", "cleanList", "cleanText", "corsHeaders", "DATA_RULE", "fail", "friendly", "MONEY_RULE", "VexError"]);
+  const rules = load("verdict-rules.ts", ["addPrices", "buildResult", "cleanProducts", "combineVotes", "findOwnProduct", "isOwnProduct", "isOwnSite", "isPartnerPage", "listRiskRivals", "MAX_SHORTLIST", "mentions", "ownFigures", "ownSitePage", "precheck", "priceSources", "rejectedRivals", "showsPrice", "statedDomain", "weaklyLinked"], vex);
+  const extracts: string[][] = [];
+  let prompt = "";
+  let handler: ((req: Request) => Promise<Response>) | undefined;
+  const query: Record<string, unknown> = {
+    maybeSingle: async () => ({ data: null }),
+    upsert: async () => ({ error: null }),
+    single: async () => ({ data: { id: "test-id", created_at: "2027-01-01" }, error: null }),
+  };
+  for (const step of ["select", "eq", "gte", "insert"]) query[step] = () => query;
+  // The search snippet doesn't show the figures; the home page does.
+  const pages = [
+    { title: "FitmentBase", url: "https://fitmentbase.example/tools", content: "FitmentBase has wheel fitment data." },
+    { title: "Wheel-Size.com", url: "https://www.wheel-size.com/", content: "Wheel-Size.com is a fitment API." },
+    { title: "Presswell", url: "https://presswell.example/", content: "Presswell is a PR firm." },
+  ];
+  const dependencies = {
+    ...vex,
+    ...rules,
+    serve: (callback: typeof handler) => { handler = callback; },
+    aiToolCall: async ({ toolName, user }: { toolName: string; user: string }) => {
+      if (toolName === "prepare_research") return { status: "ok", short_name: "wheel fitment database", known_products: [] };
+      if (toolName === "shortlist_products") return { products: [{ name: "FitmentBase", domain: "fitmentbase.example" }, { name: "Wheel-Size.com", domain: "wheel-size.com" }] };
+      if (toolName === "read_prices") return { prices: [] };
+      prompt = user;
+      return {
+        band: "promising",
+        scores: { problem_clarity: 7, market_demand: 7, execution_difficulty: 5, differentiation: 6 },
+        one_liner: "One-time pricing is a real angle (C1).",
+        top_risks: ["FitmentBase is close.", "Wheel-Size.com is known.", "Data goes stale."],
+        rivals_in_risks: [{ name: "FitmentBase", source_id: "", difference: "x" }],
+        killer_question: "Who buys twice?",
+        competitors: [
+          { name: "FitmentBase", source_id: "C1", pricing: "", difference: "Same data.", fit: "same_job" },
+          { name: "Wheel-Size.com", source_id: "C2", pricing: "", difference: "Yearly API.", fit: "same_job" },
+          { name: "Presswell", source_id: "C3", pricing: "", difference: "A PR firm, not a direct rival.", fit: "other_job" },
+        ],
+        confidence: "high",
+      };
+    },
+    webSearch: async (q: string) => (q.includes(" pricing plans ") || q.endsWith("official website") ? [] : pages),
+    webExtract: async (urls: string[]) => {
+      extracts.push(urls);
+      return urls.filter((url) => url === "https://fitmentbase.example").map((url) => ({ url, content: "23,417 Verified Records. $39 / $79 One-Time Ownership" }));
+    },
+    clientIp: () => "test-ip",
+    getUser: async () => null,
+    hasAccess: async () => false,
+    isAdmin: async () => false,
+    randomToken: () => "test-token",
+    salt: () => "test-salt",
+    sha256: async () => "test-hash",
+    serviceClient: () => ({ from: () => query }),
+    RUN_LIMITS: {},
+    runLimitPlan: () => null,
+  };
+  new Function(...Object.keys(dependencies), handlerSource)(...Object.values(dependencies));
+  const response = await handler!(new Request("https://example.test/quick-verdict", {
+    method: "POST",
+    body: JSON.stringify({ idea: "A wheel fitment database of 23,417 vehicles, sold once for $39 or $79.", stage, visitorId: "test-visitor" }),
+  }));
+  const last = (await response.text()).trim().split("\n\n").at(-1) ?? "";
+  expect(last).toStartWith("event: result");
+  const { result } = JSON.parse(last.match(/^data: (.+)$/m)![1]);
+  expect(quickVerdictSchema.safeParse(result).error).toBeUndefined();
+  return { result, prompt, names: result.competitors.map((c: { name: string }) => c.name), homes: extracts.flat().filter((url) => !url.endsWith("/pricing")) };
+}
+
+describe("quick-verdict own product and weak matches", () => {
+  test("a live product is taken out of its own search, and a non-rival is dropped", async () => {
+    const { result, prompt, names } = await ownProductRun("live");
+    expect(names).toEqual(["Wheel-Size.com"]);
+    expect(prompt).not.toContain("FitmentBase");
+    expect(result.sources.map((s: { url: string }) => new URL(s.url).hostname)).not.toContain("fitmentbase.example");
+    expect(result.one_liner).toBe("One-time pricing is a real angle.");
+  });
+  test("an idea that isn't live is not checked, and costs no extra page reads", async () => {
+    const { names, homes } = await ownProductRun("idea");
+    expect(names).toEqual(["FitmentBase", "Wheel-Size.com"]);
+    expect(homes).toEqual([]);
   });
 });
