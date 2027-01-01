@@ -13,12 +13,12 @@ Last updated: 2027-01-01
 - **Pricing:** free during beta. A $9 full report is planned. **Current focus is usage, not payment.**
 - **Stack:** Vite + React + Tailwind/shadcn front end on Lovable; Supabase (Postgres, auth, edge functions) for the backend; OpenRouter for model calls since 20 Dec, with the Lovable AI gateway as the fallback. Live at **https://vexai.win** (Cloudflare Pages, auto-deploys every push to `main`). Lovable also syncs from `main`; its copy (`vex-ai.lovable.app`) and the backend functions update from Lovable, where **Publish** still applies.
 
-### Funnel, last 7 days (from /admin on 2026-12-31)
+### Funnel, last 7 days (from /admin on 2027-01-01)
 
 | Step | Visitors |
 |---|---|
-| Visitors | 115 |
-| Ran an idea | 11 |
+| Visitors | 109 |
+| Ran an idea | 12 |
 | Saw a verdict | not checked |
 | Opened a full report | not checked |
 
@@ -79,8 +79,10 @@ Idea submissions include our own outreach runs, so real organic usage is lower t
 | 27 Dec | Share cards end on whole words, and the difficulty label for live products says how hard they are to run and grow. |
 | 28 Dec | **Wider search for close rivals and safer prices** (`quick-verdict`): also searches for alternatives to the closest known rival and shortlists up to six products instead of four; looks again for missing prices and official sites; refuses prices from weak or old sources. |
 | 28 Dec | **Homepage leads with live products:** the form asks for the stage first and adapts its wording. Experiment #6 (a sample verdict above the form on alternating days) is built in, with its results on /admin. |
-| 29 Dec | **Price period fix merged:** a competitor's "per month, billed annually" price had been shown as a yearly price. Not live until the `quick-verdict` function is redeployed (redeploy not confirmed as of 30 Dec). |
-| 1 Jan 2027 | **Cleaner competitor list prepared** (`quick-verdict`), not live until the function is redeployed. A live product found in its own search is recognised by its exact figures (record count plus price) and left out (`findOwnProduct`). Prices from partner, advertising and reseller pages are refused (`isPartnerPage`): Wheel-Size's "$2000 / Month" was an ad package on its partnership page, copied with the right period. Result ids such as P1 and notes like "Pricing not found for..." are taken out of the text (`refCleaner`, `cleanPrice`). The board now says how each product fits, and ones that do another job or mainly serve another market are dropped (`rejectedRivals`), so a verdict may list fewer than 3. Live products with a count and a price in their description cost 1 more Tavily credit a run. |
+| 29 Dec | **Price period fix merged:** a competitor's "per month, billed annually" price had been shown as a yearly price. Live since the `quick-verdict` redeploy on 1 Jan. |
+| 1 Jan 2027 | **"How to make it stronger" fixed** (prompt v18): it sometimes listed things that would lower the score. The board is now asked for advice the founder can act on. Checked on 3 live runs. |
+| 1 Jan 2027 | **Blended scoring** (prompt v19): the board's category and the sub-scores now count half each, and the 6.4 cap on split boards is gone. Before, one changed vote could move the score by a whole category. In a replay of 41 saved verdicts, PROCEED went from 3 to 9. Whether those are deserved isn't known yet. |
+| 1 Jan 2027 | **Cleaner competitor list** (`quick-verdict`, prompt v20), merged and redeployed the same evening, then checked on 3 live runs. A live product found in its own search is recognised by its exact figures (record count plus price) and left out (`findOwnProduct`). Prices from partner, advertising and reseller pages are refused (`isPartnerPage`): Wheel-Size's "$2000 / Month" was an ad package on its partnership page, copied with the right period. Result ids such as P1 and notes like "Pricing not found for..." are taken out of the text (`refCleaner`, `cleanPrice`). The board now says how each product fits, and ones that do another job or mainly serve another market are dropped (`rejectedRivals`), so a verdict may list fewer than 3. Live products with a count and a price in their description cost 1 more Tavily credit a run. |
 
 Resolved 8 Dec: Google sign-in no longer goes through Lovable's broker (it answered 403).
 
@@ -138,9 +140,10 @@ Each series gets 6 episodes. Idea Court and Night Shift are compared on 19 Jan 2
 | Idea Court 4 | Posted 31 Dec on both (47 s), a few hours late because the computer went to sleep during the posting run |
 | Idea Court 5 and 6 | Finished and approved. Planned for 4 and 7 Jan |
 | Launch Day 2 | Finished and approved (66 s). Planned for 6 Jan |
-| Launch Day 3 | Script approved |
-| Night Shift 3 | Finished and approved (78 s). Planned for 1 Jan |
-| Night Shift 4 | Script and look approved 31 Dec; rough cut in progress (80 s). Planned for 5 Jan if the final is approved |
+| Launch Day 3 | Finished and approved (74 s). Planned for 13 Jan |
+| Night Shift 3 | Posted 1 Jan on both (78 s) |
+| Night Shift 4 | Finished and approved (80 s). Planned for 5 Jan |
+| Night Shift 5 | Rough cut approved (77 s). Planned for 8 Jan if the final is approved |
 
 ### Content: from ads to audience (changed 2026-12-05)
 
@@ -204,6 +207,11 @@ Memes and reactions carry no call to action. Formats are judged on follows, shar
 - **Indie Hackers comments (30 Dec):** 6 of the 8 founders we commented to had answered by the next day, and 2 said they are changing their pages because of it. None said they had run Vex or would: the advice gets answers, the invite at the end mostly doesn't.
 - **Experiment #6, first two days (31 Dec reading):** 1 of 7 homepage visitors ran an idea with the sample verdict shown, 0 of 3 without it. Far too few to read; one visit may be our own.
 
+### Update, 1 January 2027
+
+- **Our own test of 11 live products:** all 11 came back PIVOT, 9 of them between 4.9 and 5.1, and every one said "Confidence: High". That led to the scoring change the same day.
+- **Known problems:** some rival prices were wrong or out of date in that batch, and the same live product scored 3.0 with a short description and 6.8 with a fuller one (one run each, so chance may play a part).
+
 ---
 
 ## 5. Key decisions and why
@@ -230,6 +238,9 @@ Memes and reactions carry no call to action. Formats are judged on follows, shar
 | 2026-12-28 | **Focus Vex on founders whose product is already live** ("what to fix next", not "should you build it"); ideas are still welcome | The 21 Dec checkpoint came out as "neither": little sign of repeat use and no program interest. Both founders confirmed to have run their own in the week of 21 Dec had a live product. |
 | 2026-12-28 | Homepage test (experiment #6): a finished sample verdict above the form on alternating UTC days, 30 Dec to 12 Jan | About 8% of homepage visitors run anything (11 of 141 in a week, our own runs included). |
 | 2026-12-29 | Make one short cinematic edit from real footage every two weeks, starting 5 Jan | The first one went out on 28 Dec; a fixed schedule keeps it occasional. |
+| 2027-01-01 | Use the more generous of two blended scoring versions | The owner's preference. It gives more PROCEED verdicts than the stricter one (9 against 6 of 41 in a replay). |
+| 2027-01-01 | Measure competitor accuracy with 15 to 20 founders, with targets set before asking anyone | The last search fix passed its own test, then missed rivals on a new product. |
+| 2027-01-01 | Interview founders before building the next big feature | We don't know what they do after a verdict. |
 
 ---
 
@@ -276,11 +287,13 @@ Some users + no repeat use + programs interested → build stage 2 next. Repeat 
 ## 7. Next steps (updated 2027-01-01)
 
 1. **Lift visit → idea**, the biggest drop-off. Experiment #6 runs until 12 Jan; the homepage doesn't change until then.
-2. **Verdict quality:** redeploy `quick-verdict` with the price period fix and the 1 Jan competitor fixes, check them on live runs, then look at points the founder already answered.
-3. **Animated series:** post the finished episodes, finish Night Shift 4, make Launch Day 3, compare Idea Court and Night Shift on 19 Jan.
+2. **Verdict quality:** measure competitor accuracy (founders are asked from 4 Jan, runs planned for 16 to 19 Jan), fix wrong prices, and ask for missing details before judging a short description.
+3. **Animated series:** post the finished episodes, finish Night Shift 5, compare Idea Court and Night Shift on 19 Jan.
 4. **Programs:** start emailing again when terms begin in January, offering Vex as a ready-made class exercise instead of a tool.
 5. **Launches:** Fazier 12 Jan, TinyLaunch 18 Jan, Uneed 30 Oct.
-6. Still open: no source attribution for homepage runs.
+6. **Talking to founders:** invitations go out from 2 Jan.
+7. **Saved verdicts:** the change that stores the founder's stage and the scoring version with each verdict, and runs the tests on every change, was merged on 1 Jan. Confirm the `quick-verdict` redeploy and check it on a live run.
+8. Still open: no source attribution for homepage runs.
 
 The 7 Dec plan (launch week, Product Hunt, invites instead of delivered reports, program emails) was carried out; results are in section 4.
 
