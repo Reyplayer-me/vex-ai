@@ -17,7 +17,7 @@ const raw = (competitors: unknown[], extra: Record<string, unknown> = {}) => ({
   fatal_flaw: "",
   competitors,
   regulatory_flags: [],
-  what_would_change_my_mind: "Ten pre-orders.",
+  how_to_make_it_stronger: "Ten pre-orders.",
   confidence: "high",
   ...extra,
 });
@@ -27,6 +27,10 @@ Deno.test("keeps competitors backed by a search result and uses that result's UR
   assertEquals(r.competitors.length, 1);
   assertEquals(r.competitors[0].url, "https://mealpreppal.example/");
   assertEquals(r.competitors_status, "verified");
+});
+
+Deno.test("shows the board's advice on making the idea stronger under the name saved verdicts use", () => {
+  assertEquals(buildResult(raw([]), sources, true).what_would_change_my_mind, "Ten pre-orders.");
 });
 
 Deno.test("drops competitors with no source, an unknown source, or a name the source doesn't mention", () => {
@@ -96,12 +100,33 @@ Deno.test("the score inside a band comes from the sub-scores, not a stock number
   const weaker = { problem_clarity: 6, market_demand: 5, execution_difficulty: 7, differentiation: 3 };
   const a = placeInBand("needs_change", accounting);
   const b = placeInBand("needs_change", weaker);
-  assert(a >= 4 && a <= 5.4 && b >= 4 && b <= 5.4, "both stay in the band");
+  assert(a >= 4 && a <= 6.4 && b >= 4 && b <= 6.4, "both stay a PIVOT");
   assert(a - b >= 0.5, `stronger evidence scores clearly higher (${a.toFixed(2)} vs ${b.toFixed(2)})`);
-  assertEquals(placeInBand("likely", { problem_clarity: 10, market_demand: 10, execution_difficulty: 0, differentiation: 10 }), 8.4);
-  assertEquals(placeInBand("likely", { problem_clarity: 0, market_demand: 0, execution_difficulty: 10, differentiation: 0 }), 6.5);
   const r = buildResult(raw([], { band: "unlikely" }), sources, true);
   assertEquals(r.verdict, "KILL");
+});
+
+Deno.test("the board's band limits the verdict whatever the sub-scores say", () => {
+  const best = { problem_clarity: 10, market_demand: 10, execution_difficulty: 0, differentiation: 10 };
+  const worst = { problem_clarity: 0, market_demand: 0, execution_difficulty: 10, differentiation: 0 };
+  assertEquals([placeInBand("unlikely", worst), placeInBand("unlikely", best)], [2, 3.9]);
+  assertEquals([placeInBand("needs_change", worst), placeInBand("needs_change", best)], [4, 6.4]);
+  assertEquals(placeInBand("promising", worst), 4);
+  assertEquals(placeInBand("likely", worst), 6.5);
+});
+
+// JazzySend, 1 Jan 2027: the same text showed 6.4 on most runs and 7.7 on one.
+Deno.test("one vote in the next band moves the score a little, not by a whole band", () => {
+  const scores = { problem_clarity: 8.5, market_demand: 7.5, execution_difficulty: 6, differentiation: 7 };
+  const vote = (band: string) => buildResult(raw([], { band, scores }), sources, true);
+  const score = (...bands: string[]) => combineVotes(bands.map(vote)).overall_score;
+  const outcomes = [
+    score("promising", "promising", "promising"),
+    score("promising", "promising", "likely"),
+    score("promising", "likely", "likely"),
+    score("likely", "likely", "likely"),
+  ];
+  assertEquals(outcomes, [6.7, 6.9, 7.2, 7.4]);
 });
 
 Deno.test("an unknown band falls back to the sub-scores", () => {
@@ -236,7 +261,7 @@ Deno.test("uses the official site for the link and price, not a lookalike", () =
   assertEquals([r.competitors[0].url, r.competitors[0].pricing_url], ["https://fireflies.ai/pricing", "https://fireflies.ai/pricing"]);
 });
 
-Deno.test("a split board averages, KILL needs every vote and PROCEED needs most", () => {
+Deno.test("a split board averages, and KILL needs every vote", () => {
   const vote = (overall_score: number, competitors: unknown[] = []) => ({
     ...buildResult(raw(competitors, { one_liner: `said at ${overall_score}` }), invoiceSources, true),
     overall_score,
@@ -249,7 +274,8 @@ Deno.test("a split board averages, KILL needs every vote and PROCEED needs most"
   // The meeting stand-in, 22 Dec 2026: 4.9, 3.0 and 3.2 on the same evidence.
   assertEquals(outcome(3, 4.9, 3.2), ["PIVOT", 4, "said at 4.9"], "words come from a vote with the same verdict");
   assertEquals(outcome(3, 2.8, 3.2), ["KILL", 3, "said at 3"]);
-  assertEquals(outcome(6.4, 6.4, 8.4), ["PIVOT", 6.4, "said at 6.4"], "one keen vote isn't enough");
+  assertEquals(outcome(6.2, 6.3, 6.6), ["PIVOT", 6.4, "said at 6.3"], "one keen vote only counts for its share");
+  assertEquals(outcome(6.4, 6.4, 7.2), ["PROCEED", 6.7, "said at 7.2"], "no cliff at 6.4");
   assertEquals(outcome(7, 7.4, 6.2), ["PROCEED", 6.9, "said at 7"]);
   assertEquals(outcome(5.1), ["PIVOT", 5.1, "said at 5.1"], "works when only one vote came back");
   const xero = { name: "Xero", source_id: "P1", pricing: "$29 per month", difference: "" };

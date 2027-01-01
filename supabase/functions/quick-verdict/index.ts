@@ -13,7 +13,7 @@ const MAX_IDEA = 1500;
 const MAX_AUDIENCE = 200;
 const CACHE_HOURS = 24;
 const BOARD_VOTES = 3; // the board scores each idea this many times; see combineVotes
-const PROMPT_VERSION = "v18"; // bump when scoring changes, so cached verdicts aren't reused
+const PROMPT_VERSION = "v20"; // bump when scoring changes, so cached verdicts aren't reused
 
 
 const SCREEN_SCHEMA = {
@@ -123,12 +123,15 @@ const VERDICT_SCHEMA = {
       },
     },
     regulatory_flags: { type: "array", items: { type: "string" }, maxItems: 4 },
-    what_would_change_my_mind: { type: "string" },
+    how_to_make_it_stronger: {
+      type: "string",
+      description: "the one change or proof that would raise this idea's score, written as advice to the founder; never what would lower it",
+    },
     confidence: { type: "string", enum: ["low", "medium", "high"] },
   },
   required: [
     "case_for", "case_against", "scores", "band", "one_liner", "top_risks", "rivals_in_risks", "killer_question", "fatal_flaw",
-    "competitors", "regulatory_flags", "what_would_change_my_mind", "confidence",
+    "competitors", "regulatory_flags", "how_to_make_it_stronger", "confidence",
   ],
 };
 
@@ -179,7 +182,7 @@ Be generous and give the founder the benefit of the doubt. If you are torn betwe
 
 FATAL FLAW: set fatal_flaw only when the idea cannot work as described: it is illegal, nobody has the problem, it is technically impossible, or it depends on something the founder clearly can't get. A crowded market, strong incumbents, low willingness to pay, or hard execution are risks, not fatal flaws; put them in top_risks. Otherwise return an empty string.
 
-TONE: warm, direct and specific to this idea, like a mentor who wants the founder to succeed. Lead with what is genuinely good, then be honest about what needs to change and how. Never mock the idea or the founder. No hype, no invented statistics, no promise of success. The one_liner is a sentence a founder would be glad to screenshot: name what is promising, then the single most important thing to fix or prove. The killer_question is the Risk Analyst's single sharpest question the founder must answer before building. what_would_change_my_mind names the specific angle or evidence that would make this a stronger idea (for a crowded market, the niche or wedge that could work).
+TONE: warm, direct and specific to this idea, like a mentor who wants the founder to succeed. Lead with what is genuinely good, then be honest about what needs to change and how. Never mock the idea or the founder. No hype, no invented statistics, no promise of success. The one_liner is a sentence a founder would be glad to screenshot: name what is promising, then the single most important thing to fix or prove. The killer_question is the Risk Analyst's single sharpest question the founder must answer before building. how_to_make_it_stronger is shown to the founder under that heading: name the one specific change, angle or proof that would raise the score (for a crowded market, the niche or wedge that could work). It must always be something the founder can do or show. Never put bad news, a threat or anything that would weaken the idea there, such as users leaving or a rival's move, even when the verdict is already good; those belong in top_risks.
 Confidence: high only when the search returned clearly relevant competitors and pricing; low when evidence is thin.`;
 
 type FounderStage = "idea" | "building" | "live";
@@ -191,11 +194,11 @@ const STAGE_RULES: Record<FounderStage, string> = {
   idea: "",
   building: `FOUNDER STAGE: BUILDING. The founder is already building this. Don't advise them to validate before they start or to avoid building; judge the idea as it stands and help them finish the right thing.
 - execution_difficulty: score how hard it is to finish and run what is described, giving credit for work already under way.
-- Risks, killer_question and what_would_change_my_mind should focus on what to finish first, what to cut before launch, and how to get the first real users testing it.`,
+- Risks, killer_question and how_to_make_it_stronger should focus on what to finish first, what to cut before launch, and how to get the first real users testing it.`,
   live: `FOUNDER STAGE: ALREADY LIVE. This product is already built and live. Everything in the description exists; never treat building it as a risk, and never tell the founder to cut scope before coding, build an MVP or validate before building.
 - execution_difficulty: score how hard it is to operate, sell and grow this product from here, not to build it. The number of platforms or features already built is not a difficulty.
 - problem_clarity, market_demand and differentiation are judged as normal, from the evidence.
-- one_liner, top_risks, killer_question and what_would_change_my_mind are about positioning, getting and keeping users, pricing and growth with what already exists. Too broad a feature set is a positioning risk (unclear message, who it is for), not a build risk.
+- one_liner, top_risks, killer_question and how_to_make_it_stronger are about positioning, getting and keeping users, pricing and growth with what already exists. Too broad a feature set is a positioning risk (unclear message, who it is for), not a build risk.
 - The search may return the founder's own product. A result with the same details as the description (same figures, prices and features) is theirs: never list it as a competitor or name it as a rival.`,
 };
 

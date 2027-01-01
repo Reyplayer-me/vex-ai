@@ -25,11 +25,12 @@ const lowerConfidence = (c: Confidence, cap: Confidence): Confidence => {
   return order[Math.min(order.indexOf(c), order.indexOf(cap))];
 };
 
-// The board picks a band (its judgement of how likely the idea is to work), and
-// code places the score inside that band from the four sub-scores. Left to pick
-// the number itself, the model wrote the same one almost every time (4.8 for
-// needs_change, 3.2 for unlikely). Guard rails then hold it to its sub-scores
-// and the verdict follows the number:
+// The board picks a band (its judgement of how likely the idea is to work) and four
+// sub-scores, and code works out the score. Left to pick the number itself, the model
+// wrote the same one almost every time (4.8 for needs_change, 3.2 for unlikely).
+// For an idea that could work, the band and the sub-scores each set half the score, so
+// one vote in a neighbouring band moves the result a little, not by a whole band.
+// Guard rails then hold it to its sub-scores and the verdict follows the number:
 //   KILL     under 4    most likely won't work
 //   PIVOT    4 to 6.4   could work, with a real change or an unproven assumption
 //   PROCEED  6.5 or more  most likely could work as described
@@ -39,13 +40,17 @@ const FATAL_CAP = 3.9;
 const WEAK = 2.5; // a sub-score this low is a serious hole
 const NO_PROCEED_CAP = 6.4;
 
-const BANDS: Record<string, [number, number]> = {
+// Bands for ideas that won't work: the score stays inside the range, so it is always a KILL.
+const KILL_BANDS: Record<string, [number, number]> = {
   cannot_work: [0, 1.9],
   unlikely: [2, 3.9],
-  needs_change: [4, 5.4],
-  promising: [5.5, 6.4],
-  likely: [6.5, 8.4],
-  exceptional: [8.5, 10],
+};
+// The other bands: where the score is centred, and the limits the board's judgement sets on it.
+const BANDS: Record<string, { centre: number; min: number; max: number }> = {
+  needs_change: { centre: 4.7, min: KILL_BELOW, max: NO_PROCEED_CAP },
+  promising: { centre: 5.95, min: KILL_BELOW, max: 10 },
+  likely: { centre: 7.45, min: PROCEED_AT, max: 10 },
+  exceptional: { centre: 9.25, min: PROCEED_AT, max: 10 },
 };
 
 type Scores = Record<"problem_clarity" | "market_demand" | "execution_difficulty" | "differentiation", number>;
@@ -60,17 +65,23 @@ export function strength(scores: Scores) {
   );
 }
 
-// Strength 2 or less sits at the bottom of the band, 7 or more at the top.
-// Set generously: a typical idea with real demand lands in the upper half.
+// In a KILL band, strength 2 or less sits at the bottom of the range, 7 or more at the top.
 const STRENGTH_LOW = 2;
 const STRENGTH_HIGH = 7;
+// Real ideas mostly land between 5 and 7.5, so differences from a typical one are stretched.
+const TYPICAL_STRENGTH = 5.9;
+const STRETCH = 1.5;
+
+const between = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
 export function placeInBand(band: unknown, scores: Scores) {
   const s = strength(scores);
+  const kill = typeof band === "string" ? KILL_BANDS[band] : undefined;
+  if (kill) return kill[0] + between((s - STRENGTH_LOW) / (STRENGTH_HIGH - STRENGTH_LOW), 0, 1) * (kill[1] - kill[0]);
   const range = typeof band === "string" ? BANDS[band] : undefined;
   if (!range) return s; // no usable band: fall back to the sub-scores alone
-  const t = Math.min(1, Math.max(0, (s - STRENGTH_LOW) / (STRENGTH_HIGH - STRENGTH_LOW)));
-  return range[0] + t * (range[1] - range[0]);
+  const evidence = between(TYPICAL_STRENGTH + (s - TYPICAL_STRENGTH) * STRETCH, 0, 10);
+  return between((range.centre + evidence) / 2, range.min, range.max);
 }
 
 export function scoreIdea(overall: number, scores: Scores, fatalFlaw: string | null) {
@@ -499,7 +510,10 @@ export function buildResult(raw: any, sources: SearchResult[], searchOk: boolean
     competitors,
     competitors_status: !searchOk ? "unverified" : competitors.length ? "verified" : "none_found",
     regulatory_flags: list(raw?.regulatory_flags, 4, 240),
-    what_would_change_my_mind: text(raw?.what_would_change_my_mind, 400) ?? "",
+    // The board is asked for "how to make it stronger", which is the heading this is shown under.
+    // Asked what would change its mind, it sometimes listed what would lower the score instead.
+    // The result keeps the old name so saved verdicts still load.
+    what_would_change_my_mind: text(raw?.how_to_make_it_stronger, 400) ?? "",
     confidence,
     sources: sources.map(({ id, title, url }) => ({ id, title, url })),
   };
@@ -511,16 +525,16 @@ const verdictFor = (score: number): Verdict => (score >= PROCEED_AT ? "PROCEED" 
 
 /**
  * The board scores the same evidence several times because a borderline idea can land on
- * either side of a line. The score is the average, with two rules for a split board:
- * KILL needs every vote, and PROCEED needs most of them. The words come from the vote
- * closest to that outcome, so they match it. The fullest competitor list (then the most
+ * either side of a line. The score is the average, with one rule for a split board: KILL
+ * needs every vote. There is no such rule for PROCEED: holding a split board at 6.4 made
+ * the same idea show 6.4 or 7.7 depending on one vote. The words come from the vote closest
+ * to that outcome, so they match it. The fullest competitor list (then the most
  * prices) is kept from any vote, since every list has been checked.
  */
 export function combineVotes(votes: Result[]): Result & { vote_scores: number[] } {
   const scores = votes.map((v) => v.overall_score);
   let score = scores.reduce((sum, n) => sum + n, 0) / scores.length;
   if (votes.some((v) => v.verdict !== "KILL")) score = Math.max(score, KILL_BELOW);
-  if (votes.filter((v) => v.verdict === "PROCEED").length <= votes.length / 2) score = Math.min(score, NO_PROCEED_CAP);
   score = Math.round(score * 10) / 10;
   const verdict = verdictFor(score);
 
